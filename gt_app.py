@@ -149,8 +149,9 @@ def cargar(clave):
 # ------------------------------------------------------------------ estado y callbacks
 
 def aplicar_rango(opcion):
+    """Igual que app.aplicar_rango v0.9.1: cada rango vuelve a la granularidad predeterminada (la primera admitida)."""
     st.session_state.desde, st.session_state.hasta = rangos.rango_rapido(opcion, LIM)
-    ajustar_resolucion()
+    st.session_state.resolucion = rangos.resoluciones_permitidas(st.session_state.desde, st.session_state.hasta, LIM)[0]
 
 
 def ajustar_resolucion():
