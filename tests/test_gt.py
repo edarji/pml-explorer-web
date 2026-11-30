@@ -105,6 +105,14 @@ class Consultas(unittest.TestCase):
         self.assertTrue(lineas[1].startswith("2026-11-26,0,10.0,'=HYPERLINK"))
         self.assertEqual(nombre, "gt_amm_poe_posdespacho_usd_mwh_horaria_2026-11-26_2026-11-26.csv")
 
+    def test_perfil_horario_y_percentiles(self):
+        h = horario({D1: [float(x) for x in range(24)], D: [float(x) + 10 for x in range(24)]})
+        p = gd.perfil_horario(h, D1, D)
+        self.assertEqual((len(p), p.loc[p["hora"] == 3, "promedio"].iloc[0], int(p["dias"].max())), (24, 8.0, 2))
+        e = gd.estadisticas(h, D1, D)
+        self.assertLess(e["p10"], e["mediana"])
+        self.assertLess(e["mediana"], e["p90"])
+
     def test_url(self):
         lim = {"desde": D2, "hasta": D}
         self.assertEqual(gd.leer_url({"desde": "2026-11-25", "hasta": "2026-11-26", "resolucion": "diaria"}, lim),
@@ -195,13 +203,13 @@ class App(unittest.TestCase):
     def test_ytd_y_vuelta_a_1d_horaria(self):
         at = self.app()
         at.button(key="rango_YTD").click().run()
-        self.assertEqual(at.session_state.inicio, date(2026, 1, 1))
+        self.assertEqual(at.session_state.desde, date(2026, 1, 1))
         at.button(key="rango_1D").click().run()
-        self.assertEqual((at.session_state.inicio, at.session_state.resolucion), (date(2026, 11, 26), "horaria"))
+        self.assertEqual((at.session_state.desde, at.session_state.resolucion), (date(2026, 11, 26), "horaria"))
 
     def test_enlace_reproducible(self):
         at = self.app(desde="2026-03-01", hasta="2026-03-31", resolucion="diaria")
-        self.assertEqual((at.session_state.inicio, at.session_state.fin, at.session_state.resolucion),
+        self.assertEqual((at.session_state.desde, at.session_state.hasta, at.session_state.resolucion),
                          (date(2026, 3, 1), date(2026, 3, 31), "diaria"))
 
     def test_paquete_danado_sin_cifras(self):

@@ -1,13 +1,15 @@
 """Guatemala Price Explorer v0.1 · POE del Mercado Mayorista de Guatemala (AMM).
 
-App separada de PML Explorer (entrypoint propio, segunda app de Streamlit Community Cloud). Reutiliza sin modificarlos
-el tema Graphite (.streamlit/config.toml), los estilos de la barra y del ticker (constantes ESTILOS de app.py, leídas
-sin ejecutar app.py), los rangos y granularidades de `rangos.py` y la protección de fórmulas de `exportar.py`.
+App separada de PML Explorer (entrypoint propio, segunda app de Streamlit Community Cloud). Misma estructura visual
+que app.py v0.9.x, sin modificarla: barra fija con marca, granularidad, rangos y «Fechas» en popover; ticker en su
+franja; tarjeta grafito con gráfica y ficha. Reutiliza el tema (.streamlit/config.toml), las constantes de estilo de
+app.py (leídas sin ejecutarla), `rangos.py` y la protección de fórmulas de `exportar.py`.
 No lee `data/` ni `pnd/`: México queda intacto.
 
     .venv/bin/python -m streamlit run gt_app.py --server.address 127.0.0.1
 """
 import ast
+import base64
 from datetime import datetime
 from pathlib import Path
 
@@ -21,11 +23,15 @@ import rangos
 
 VERSION_APP = "v0.1 beta"
 RAIZ = Path(__file__).resolve().parent
+ASSETS = RAIZ / "assets"
 SITIO_MERCADOS = "https://edarji.net/mercados/"
-AMBAR, EJE, REJILLA = "#FFB000", "#C9CBD0", "#E3E5E9"
-ETIQUETAS_RANGO = {"Último día": "1D", "Últimos 7 días": "7D", "Mes en curso": "Mes", "Año en curso": "YTD"}
-ETIQUETAS_RES = {"horaria": "Horaria", "diaria": "Diaria", "mensual": "Mensual"}
+AMBAR, EJE, REJILLA, TEXTO = "#FFB000", "#8E8E93", "#2C2C2E", "#C7C7CC"
+RANGOS = {"Último día": "1D", "Últimos 7 días": "7D", "Mes en curso": "Mes", "Año en curso": "YTD"}
+GRANULARIDAD = {"horaria": "Horaria", "diaria": "Diaria", "mensual": "Mensual"}
+TITULO = {"horaria": "POE horario", "diaria": "POE promedio diario", "mensual": "POE promedio mensual"}
 
+
+# ------------------------------------------------------------------ piezas compartidas con app.py
 
 def constante_de_app(nombre):
     """Una constante de texto de app.py (estilos compartidos) sin importar ni ejecutar la app de México."""
@@ -36,10 +42,29 @@ def constante_de_app(nombre):
     return ""
 
 
-@st.cache_data(max_entries=2, show_spinner=False)
-def cargar(clave):
-    """Paquete validado. `clave` = huella de metadata.json + versión de app: una corrección invalida la caché."""
-    return gd.leer(gd.GT_DIR)
+def logo():
+    """Mismo logo animado que PML Explorer (marca común del Electricity Markets Monitor)."""
+    svg = base64.b64encode((ASSETS / "logo_animado.svg").read_bytes()).decode()
+    st.markdown(
+        f'<img class="logo-pml" alt="Electricity Markets Monitor: logo del saxofón" src="data:image/svg+xml;base64,{svg}">'
+        "<style>.logo-pml {width: 84px; max-width: 22vw; display: block; transition: transform .3s, filter .3s;}"
+        ".logo-pml:hover {transform: scale(1.12) rotate(-3deg); filter: drop-shadow(0 0 10px #FFB000);}"
+        "@media (prefers-reduced-motion: reduce) {.logo-pml, .logo-pml:hover {transition: none; transform: none;}}</style>",
+        unsafe_allow_html=True)
+
+
+def usd(x):
+    return "—" if x is None or pd.isna(x) else f"{x:,.2f}"
+
+
+def fila(etiqueta, valor):
+    return f'<div class="fila"><span>{etiqueta}</span><span>{valor}</span></div>'
+
+
+def barra_rango(etiqueta, minimo, maximo, marca):
+    pos = 50 if maximo == minimo else max(0, min(100, (marca - minimo) / (maximo - minimo) * 100))
+    return (f'<div class="rango"><div class="et">{etiqueta}</div><div class="barra"><span style="left:{pos:.1f}%">'
+            f'</span></div><div class="ext"><span>{usd(minimo)}</span><span>{usd(maximo)}</span></div></div>')
 
 
 def tramos(periodos, resolucion):
@@ -57,41 +82,85 @@ def tramos(periodos, resolucion):
     return tramo, tramo.map(tramo.value_counts()) == 1
 
 
-def grafica(s, resolucion):
+def configurar(grafica):
+    return (grafica.configure_view(stroke=None).configure_axis(labelColor=TEXTO, titleColor=TEXTO, labelFontSize=11)
+            .configure(background="transparent"))
+
+
+def grafica_poe(s, resolucion):
     tramo, aislado = tramos(s["periodo"], resolucion)
     d = s.assign(tramo=tramo.values, aislado=aislado.values)
-    fmt = {"horaria": "%d %b %H:%M", "diaria": "%d %b %Y", "mensual": "%b %Y"}[resolucion]
+    fmt = {"horaria": "%d %b %Y %H:%M", "diaria": "%d %b %Y", "mensual": "%b %Y"}[resolucion]
     x = alt.X("periodo:T", title=None, axis=alt.Axis(grid=False, domain=False, tickColor=EJE))
-    y = alt.Y("poe:Q", title="USD/MWh", axis=alt.Axis(orient="right", gridColor=REJILLA, domain=False))
-    tip = [alt.Tooltip("periodo:T", title="Periodo", format=fmt), alt.Tooltip("poe:Q", title="POE USD/MWh", format=",.2f")]
-    if resolucion != "horaria":
-        tip.append(alt.Tooltip("horas:Q", title="Horas con dato"))
-    linea = alt.Chart(d).mark_line(color=AMBAR, strokeWidth=2).encode(x=x, y=y, detail="tramo:N", tooltip=tip)
-    puntos = alt.Chart(d[d["aislado"]]).mark_point(color=AMBAR, filled=True, size=40).encode(x=x, y=y, tooltip=tip)
-    return (linea + puntos).properties(height=300).configure_view(stroke=None)
+    y = alt.Y("poe:Q", title=None, axis=alt.Axis(orient="right", gridColor=REJILLA, domain=False, format=",.0f"))
+    tip = [alt.Tooltip("periodo:T", title="Periodo", format=fmt),
+           alt.Tooltip("poe:Q", title="POE (USD/MWh)", format=",.2f")]
+    if resolucion == "horaria":
+        tip.append(alt.Tooltip("generador_marginal:N", title="Generador marginal"))
+    else:
+        tip += [alt.Tooltip("minimo:Q", title="Mínimo horario", format=",.2f"),
+                alt.Tooltip("maximo:Q", title="Máximo horario", format=",.2f"),
+                alt.Tooltip("horas:Q", title="Horas con dato")]
+    capas = []
+    if resolucion != "horaria":   # banda mínimo–máximo horario de cada periodo, detrás de la línea
+        capas.append(alt.Chart(d).mark_area(color=AMBAR, opacity=.14).encode(x=x, y="minimo:Q", y2="maximo:Q",
+                                                                              detail="tramo:N"))
+    capas.append(alt.Chart(d).mark_line(color=AMBAR, strokeWidth=2).encode(x=x, y=y, detail="tramo:N", tooltip=tip))
+    capas.append(alt.Chart(d[d["aislado"]]).mark_point(color=AMBAR, filled=True, size=40).encode(x=x, y=y, tooltip=tip))
+    capas.append(alt.Chart(d).mark_point(opacity=0, size=200).encode(x=x, y=y, tooltip=tip))
+    return configurar(alt.layer(*capas).properties(height=320))
 
+
+def grafica_perfil(p):
+    x = alt.X("hora:O", title="Hora de inicio (GT)", axis=alt.Axis(labelAngle=0))
+    y = alt.Y("promedio:Q", title=None, axis=alt.Axis(orient="right", gridColor=REJILLA, domain=False, format=",.0f"))
+    tip = [alt.Tooltip("hora:O", title="Hora"), alt.Tooltip("promedio:Q", title="POE promedio", format=",.2f"),
+           alt.Tooltip("dias:Q", title="Días con dato")]
+    barras = alt.Chart(p).mark_bar(color=AMBAR, cornerRadiusTopLeft=2, cornerRadiusTopRight=2).encode(x=x, y=y, tooltip=tip)
+    return configurar(barras.properties(height=220))
+
+
+@st.cache_data(max_entries=2, show_spinner=False)
+def cargar(clave):
+    """Paquete validado. `clave` = huella de metadata.json + versión de app: una corrección invalida la caché."""
+    return gd.leer(gd.GT_DIR)
+
+
+# ------------------------------------------------------------------ estado y callbacks
 
 def aplicar_rango(opcion):
-    st.session_state.inicio, st.session_state.fin = rangos.rango_rapido(opcion, LIM)
-    st.session_state.resolucion = rangos.resoluciones_permitidas(st.session_state.inicio, st.session_state.fin, LIM)[0]
+    st.session_state.desde, st.session_state.hasta = rangos.rango_rapido(opcion, LIM)
+    ajustar_resolucion()
+
+
+def ajustar_resolucion():
+    permitidas = rangos.resoluciones_permitidas(st.session_state.desde, st.session_state.hasta, LIM)
+    if st.session_state.get("resolucion") not in permitidas:
+        st.session_state.resolucion = permitidas[0]
+
+
+def elegir_resolucion(resolucion):
+    st.session_state.resolucion = resolucion
 
 
 def ver_dia(dia):
-    st.session_state.inicio = st.session_state.fin = dia
+    st.session_state.desde = st.session_state.hasta = dia
     st.session_state.resolucion = "horaria"
 
 
 # ------------------------------------------------------------------ página
-st.set_page_config(page_title="Guatemala Price Explorer", page_icon=str(RAIZ / "assets" / "logo.svg"), layout="wide",
+st.set_page_config(page_title="Guatemala Price Explorer", page_icon=str(ASSETS / "logo.svg"), layout="wide",
                    initial_sidebar_state="collapsed")
 st.html(constante_de_app("ESTILOS"))
 st.markdown(f"[← Mercados · edarji.net]({SITIO_MERCADOS})")
 
 barra = st.container(key="barra", horizontal=True, vertical_alignment="center", gap="medium")
-with barra, st.container(key="marca_texto"):
-    st.title("Guatemala Price Explorer")
-    st.caption("Precio de Oportunidad de la Energía (POE) · Mercado Mayorista de Guatemala (AMM) · posdespacho · "
-               "USD/MWh · datos diarios publicados, no en tiempo real")
+with barra, st.container(key="marca", horizontal=True, vertical_alignment="center", gap="small"):
+    logo()
+    with st.container(key="marca_texto"):
+        st.title("Guatemala Price Explorer")
+        st.caption("Precio de Oportunidad de la Energía · Mercado Mayorista de Guatemala (AMM) · USD/MWh · "
+                   "datos diarios publicados, no en tiempo real")
 
 if not (gd.GT_DIR / "metadata.json").is_file():
     st.info("Los datos públicos de Guatemala todavía no están disponibles en esta publicación.")
@@ -104,86 +173,120 @@ except gd.PaqueteInvalido as e:
 META, H = P["metadata"], P["poe_horario"]
 LIM = gd.limites(META)
 
-# Estado inicial: enlace (?desde&hasta&resolucion) o, sin él, los últimos 7 días en horaria.
-if "inicio" not in st.session_state:
+# Estado inicial: enlace (?desde&hasta&resolucion) o, sin él, los últimos 7 días.
+if "desde" not in st.session_state:
     u_ini, u_fin, u_res = gd.leer_url(dict(st.query_params), LIM)
-    st.session_state.inicio, st.session_state.fin = (u_ini, u_fin) if u_ini and u_fin else \
+    st.session_state.desde, st.session_state.hasta = (u_ini, u_fin) if u_ini and u_fin else \
         rangos.rango_rapido("Últimos 7 días", LIM)
-    permitidas = rangos.resoluciones_permitidas(st.session_state.inicio, st.session_state.fin, LIM)
-    st.session_state.resolucion = u_res if u_res in permitidas else permitidas[0]
-
-# Ticker: siempre el último día del paquete, independiente del rango elegido.
-f = gtk.ficha(P["poe_diario"])
-if f:
-    with barra, st.container(key="ticker", horizontal=True, vertical_alignment="center", gap="small"):
-        st.markdown(f'<div class="tk-et"><b>{gtk.ROTULO}</b><span>Día de operación {f["dia"]} vs {f["dia_previo"]}'
-                    f'</span></div>', unsafe_allow_html=True)
-        with st.container(key="cinta", horizontal=True, gap="small"):
-            clase = f["direccion"] or "neutro"
-            st.button(f"*POE* **{f['precio']:,.2f}** `{gtk.cambio(f)}`", key=f"tka_{clase}_poe", on_click=ver_dia,
-                      args=(f["dia"],), help=gtk.descripcion(f) + f" Botón: abrir {f['dia']} en horaria.")
-            st.button(f"*Mín. horario* **{f['minimo']:,.2f}**", key="tka_neutro_min", on_click=ver_dia, args=(f["dia"],),
-                      help=f"Mínimo horario del {f['dia']}, USD/MWh. Botón: abrir ese día en horaria.")
-            st.button(f"*Máx. horario* **{f['maximo']:,.2f}**", key="tka_neutro_max", on_click=ver_dia, args=(f["dia"],),
-                      help=f"Máximo horario del {f['dia']}, USD/MWh. Botón: abrir ese día en horaria.")
+    st.session_state.resolucion = u_res
+ajustar_resolucion()
 
 estado, esperado = gd.frescura(META, datetime.now(gd.ZONA_GT))
 with barra, st.container(key="controles", horizontal=True, vertical_alignment="center", gap="small"):
-    for opcion, corto in ETIQUETAS_RANGO.items():
-        st.button(corto, key=f"rango_{corto}", on_click=aplicar_rango, args=(opcion,), help=opcion)
-    st.date_input("Desde", key="inicio", min_value=LIM["desde"], max_value=LIM["hasta"], label_visibility="collapsed")
-    st.date_input("Hasta", key="fin", min_value=LIM["desde"], max_value=LIM["hasta"], label_visibility="collapsed")
-    aviso = "" if estado == "al_dia" else f' · <b>atrasado</b>: se esperaba {esperado}'
-    st.markdown(f'<div class="estado-barra"><span class="activo">Datos {LIM["desde"]} a {LIM["hasta"]}</span>'
-                f'<span>Paquete actualizado {gd.actualizado_gt(META)} (hora de Guatemala){aviso}</span></div>',
-                unsafe_allow_html=True)
+    permitidas = rangos.resoluciones_permitidas(st.session_state.desde, st.session_state.hasta, LIM)
+    with st.container(key="periodo", gap="small", width="content"):
+        with st.container(key="granularidad", horizontal=True, gap="small", width="content"):
+            for res, etiqueta in GRANULARIDAD.items():
+                no = res not in permitidas
+                st.button(etiqueta, key=f"gran_{res}", on_click=elegir_resolucion, args=(res,), disabled=no,
+                          type="primary" if st.session_state.resolucion == res else "secondary",
+                          help="Mensual requiere más de 7 días; un solo día solo admite horaria." if no else
+                          "Solo cambia la gráfica: los indicadores siempre son horarios.")
+        with st.container(key="rangos", horizontal=True, gap="small", width="content"):
+            actual = (st.session_state.desde, st.session_state.hasta)
+            for opcion, corto in RANGOS.items():
+                st.button(corto, key=f"rango_{corto}", on_click=aplicar_rango, args=(opcion,),
+                          type="primary" if rangos.rango_rapido(opcion, LIM) == actual else "secondary",
+                          help=f"{opcion} (ancla: último día publicado, {LIM['hasta']})")
+    with st.popover("Fechas", icon=":material/calendar_month:", width="content"):
+        st.date_input("Desde", key="desde", min_value=LIM["desde"], max_value=LIM["hasta"], on_change=ajustar_resolucion)
+        st.date_input("Hasta", key="hasta", min_value=LIM["desde"], max_value=LIM["hasta"], on_change=ajustar_resolucion)
+        st.caption(f"Datos disponibles del {LIM['desde']} al {LIM['hasta']}. 1D, 7D, Mes y YTD se anclan en el último "
+                   "día publicado, no en el reloj.")
+    aviso = "" if estado == "al_dia" else f'<span><b>atrasado</b>: se esperaba {esperado}</span>'
+    st.markdown(f'<div class="estado-barra"><span class="activo">AMM · posdespacho · POE</span>'
+                f'<span>{st.session_state.desde} → {st.session_state.hasta} · {st.session_state.resolucion}</span>'
+                f'<span>último día publicado {LIM["hasta"]} · actualizado {gd.actualizado_gt(META)} (GT)</span>'
+                f'{aviso}</div>', unsafe_allow_html=True)
 
-inicio, fin = st.session_state.inicio, st.session_state.fin
+f = gtk.ficha(P["poe_diario"])
+if f:
+    comparativo = f"vs {f['dia_previo']}" if f["estado"] != "sin_comparacion" else f"{f['dia_previo']} sin dato"
+    with barra, st.container(key="ticker", horizontal=True, vertical_alignment="center", gap="small"):
+        st.markdown(f'<div class="tk-et"><b>Guatemala · POE promedio diario (USD/MWh)</b>'
+                    f'<span>{f["dia"]} {comparativo}<i class="tk-corto"> · AMM · preliminar</i></span>'
+                    f'<span class="tk-largo">AMM · posdespacho preliminar · no tiempo real</span></div>',
+                    unsafe_allow_html=True)
+        with st.container(key="cinta"), st.container(key="tk_copia_a", horizontal=True, gap="small"):
+            clase = f["direccion"] or "neutro"
+            st.button(f"*POE* **{f['precio']:,.2f}** `{gtk.cambio(f)}`", key=f"tka_{clase}_poe", on_click=ver_dia,
+                      args=(f["dia"],), help=gtk.descripcion(f) + f" Abre {f['dia']} en horaria.")
+            st.button(f"*Mín. horario* **{f['minimo']:,.2f}**", key="tka_neutro_min", on_click=ver_dia,
+                      args=(f["dia"],), help=f"Menor POE horario del {f['dia']} (USD/MWh). Abre ese día en horaria.")
+            st.button(f"*Máx. horario* **{f['maximo']:,.2f}**", key="tka_neutro_max", on_click=ver_dia,
+                      args=(f["dia"],), help=f"Mayor POE horario del {f['dia']} (USD/MWh). Abre ese día en horaria.")
+
+inicio, fin, resolucion = st.session_state.desde, st.session_state.hasta, st.session_state.resolucion
 if inicio > fin:
     st.error("La fecha «Desde» debe ser anterior a «Hasta».")
     st.stop()
-permitidas = rangos.resoluciones_permitidas(inicio, fin, LIM)
-if st.session_state.resolucion not in permitidas:
-    st.session_state.resolucion = permitidas[0]
-resolucion = st.pills("Resolución", permitidas, key="resolucion", format_func=ETIQUETAS_RES.get,
-                      selection_mode="single") or permitidas[0]
 st.query_params.update(gd.escribir_url(inicio, fin, resolucion))
 
 e = gd.estadisticas(H, inicio, fin)
-st.subheader(f"POE · {inicio} a {fin}")
 if e["horas"] == 0:
     st.warning("No hay datos publicados en el rango elegido.")
     st.stop()
-st.write(f"**Cobertura:** {e['cobertura_pct']}% ({e['horas']:,} de {e['horas_rango']:,} horas con dato). "
-         "Los días sin dato no se rellenan.")
-c = st.columns(5)
-for col, (et, v) in zip(c, [("Promedio", e["promedio"]), ("Mediana", e["mediana"]), ("Mínimo", e["minimo"]),
-                             ("Máximo", e["maximo"]), ("Desv. estándar", e["desviacion"])]):
-    col.metric(f"{et} (USD/MWh)", "—" if pd.isna(v) else f"{v:,.2f}")
-if e["horas_cero_o_negativas"]:
-    st.caption(f"{e['horas_cero_o_negativas']} horas con POE ≤ 0 en el rango (se muestran tal cual).")
-
 s = gd.serie(H, inicio, fin, resolucion)
-st.altair_chart(grafica(s, resolucion), width="stretch")
-st.caption("Hora = inicio del intervalo (00:00–01:00 … 23:00–24:00, America/Guatemala, UTC−6). "
-           "Promedios diarios y mensuales: simples sobre las horas con dato, sin ponderar por demanda.")
+dia = gd.estadisticas(H, fin, fin)
 
+with st.container(key="tarjeta"):
+    izq, der = st.columns([3.2, 1], gap="large")
+    with izq:
+        st.markdown(f"**{TITULO[resolucion]} (USD/MWh)** · {inicio} a {fin}")
+        st.altair_chart(grafica_poe(s, resolucion), width="stretch")
+        if resolucion != "horaria":
+            st.caption("Línea: promedio simple de las horas con dato. Banda: mínimo y máximo horario de cada periodo.")
+    with der, st.container(key="ficha"):
+        st.markdown(barra_rango("Rango horario del periodo", e["minimo"], e["maximo"], e["promedio"])
+                    + (barra_rango(f"Rango del {fin}", dia["minimo"], dia["maximo"], dia["promedio"])
+                       if dia["horas"] else ""), unsafe_allow_html=True)
+        st.metric("Promedio horario", usd(e["promedio"]), help="Promedio simple de las horas con dato, en USD/MWh.")
+        st.metric("Mediana horaria", usd(e["mediana"]))
+        st.metric("Mínimo horario", usd(e["minimo"]))
+        st.metric("Máximo horario", usd(e["maximo"]))
+        st.metric("Horas con POE ≤ 0", f"{e['horas_cero_o_negativas']:,}")
+        st.markdown(fila("Desv. estándar", usd(e["desviacion"])) + fila("Percentil 10", usd(e["p10"]))
+                    + fila("Percentil 90", usd(e["p90"])) + fila("Cobertura", f"{e['cobertura_pct']}%"),
+                    unsafe_allow_html=True)
+
+datos, nombre = gd.csv(H, inicio, fin, resolucion)
+c1, c2, c3 = st.columns([1.3, 1, 3])
+c1.download_button(f"Descargar CSV · {GRANULARIDAD[resolucion].lower()}", datos, file_name=nombre, mime="text/csv",
+                   icon=":material/download:")
+with c2.popover("Enlace de esta consulta", icon=":material/link:"):
+    st.code("?" + "&".join(f"{k}={v}" for k, v in gd.escribir_url(inicio, fin, resolucion).items()), language=None)
+c3.caption(f"Indicadores sobre {e['horas']:,} de {e['horas_rango']:,} horas del rango, en USD/MWh. Hora = inicio "
+           "del intervalo (00:00–01:00 … 23:00–24:00), hora de Guatemala (UTC−6). Nada se rellena.")
 faltan = gd.dias_sin_dato(META, inicio, fin)
 if faltan:
     st.info(f"{len(faltan)} días sin dato publicado en el rango: {', '.join(faltan[:10])}{' …' if len(faltan) > 10 else ''}")
 
-datos, nombre = gd.csv(H, inicio, fin, resolucion)
-c1, c2 = st.columns([1, 2])
-c1.download_button(f"Descargar CSV ({ETIQUETAS_RES[resolucion].lower()})", datos, file_name=nombre, mime="text/csv")
-c2.code("?" + "&".join(f"{k}={v}" for k, v in gd.escribir_url(inicio, fin, resolucion).items()), language=None)
+with st.container(key="tarjeta_curvas"):
+    perfil_col, marg_col = st.columns([1.6, 1], gap="large")
+    with perfil_col:
+        st.markdown("**Perfil horario** · POE promedio por hora del día en el rango (USD/MWh)")
+        st.altair_chart(grafica_perfil(gd.perfil_horario(H, inicio, fin)), width="stretch")
+    with marg_col:
+        st.markdown("**Generador marginal** · proporción de horas en que fijó el POE")
+        st.dataframe(gd.marginales(H, inicio, fin).head(10), hide_index=True, width="stretch", height=230,
+                     column_config={"generador_marginal": "Central", "horas": st.column_config.NumberColumn("Horas"),
+                                    "pct_horas": st.column_config.ProgressColumn("% horas", format="%.1f%%",
+                                                                                 min_value=0, max_value=100)})
 
-with st.expander("Generador marginal: participación en las horas del rango"):
-    st.caption("Proporción de horas en que cada central fijó el POE. No es participación en la energía generada.")
-    st.dataframe(gd.marginales(H, inicio, fin), hide_index=True)
-with st.expander("Tabla"):
-    st.dataframe(s.drop(columns=["generador_marginal"], errors="ignore"), hide_index=True)
+with st.expander("Tabla de la gráfica"):
+    st.dataframe(s.drop(columns=["generador_marginal"], errors="ignore"), hide_index=True, width="stretch")
 
 fuente = META["fuente"]
 st.markdown(f"**Fuente:** [{fuente['nombre']}]({fuente['url']}). {fuente['nota']}")
-st.caption(f"Guatemala Price Explorer {VERSION_APP} · esquema {META['version_esquema']} · "
-           f"datos {LIM['desde']} a {LIM['hasta']} · actualizado {gd.actualizado_gt(META)} (hora de Guatemala)")
+st.caption(f"Guatemala Price Explorer {VERSION_APP} · esquema {META['version_esquema']} · datos {LIM['desde']} a "
+           f"{LIM['hasta']} · actualizado {gd.actualizado_gt(META)} (hora de Guatemala) · Electricity Markets Monitor")

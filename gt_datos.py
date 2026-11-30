@@ -112,7 +112,15 @@ def estadisticas(horario, inicio, fin):
     return {"horas": int(sel.count()), "horas_rango": horas_rango,
             "cobertura_pct": round(100 * sel.count() / horas_rango, 1) if horas_rango else 0.0,
             "promedio": sel.mean(), "mediana": sel.median(), "minimo": sel.min(), "maximo": sel.max(),
-            "desviacion": sel.std(), "horas_cero_o_negativas": int((sel <= 0).sum())}
+            "desviacion": sel.std(), "p10": sel.quantile(0.10), "p90": sel.quantile(0.90),
+            "horas_cero_o_negativas": int((sel <= 0).sum())}
+
+
+def perfil_horario(horario, inicio, fin):
+    """POE promedio de cada hora del día (0-23) en el rango, con las horas con dato de cada una. Promedio simple."""
+    sel = seleccion(horario, inicio, fin)
+    g = sel.groupby("hora")["poe_usd_mwh"]
+    return pd.DataFrame({"promedio": g.mean(), "dias": g.count()}).reset_index()
 
 
 def marginales(horario, inicio, fin):
