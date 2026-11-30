@@ -25,7 +25,9 @@ VERSION_APP = "v0.1 beta"
 RAIZ = Path(__file__).resolve().parent
 ASSETS = RAIZ / "assets"
 SITIO_MERCADOS = "https://edarji.net/mercados/"
-AMBAR, EJE, REJILLA, TEXTO = "#FFB000", "#8E8E93", "#2C2C2E", "#C7C7CC"
+AMBAR, EJE, REJILLA = "#FFB000", "#C9CBD0", "#E3E5E9"   # mismos colores que app.py sobre tarjeta clara (v0.8.1)
+TEXTO, TEXTO_2 = "#1C1C1E", "#5A5D63"
+DIAS_CON_MARCA_DIARIA = 62
 RANGOS = {"Último día": "1D", "Últimos 7 días": "7D", "Mes en curso": "Mes", "Año en curso": "YTD"}
 GRANULARIDAD = {"horaria": "Horaria", "diaria": "Diaria", "mensual": "Mensual"}
 TITULO = {"horaria": "POE horario", "diaria": "POE promedio diario", "mensual": "POE promedio mensual"}
@@ -83,15 +85,33 @@ def tramos(periodos, resolucion):
 
 
 def configurar(grafica):
-    return (grafica.configure_view(stroke=None).configure_axis(labelColor=TEXTO, titleColor=TEXTO, labelFontSize=11)
-            .configure(background="transparent"))
+    """Mismo estilo que app.configurar: fechas en español (LOCALE_ES de app.py) y texto legible sobre tarjeta clara."""
+    return (grafica.configure_view(stroke=None).configure(locale=constante_de_app("LOCALE_ES"), background="transparent")
+            .configure_axis(labelColor=TEXTO_2, titleColor=TEXTO_2))
+
+
+def eje_tiempo(periodos, resolucion):
+    """Igual que app.eje_tiempo (v0.8.6): marcas en días enteros (diaria) o meses enteros (mensual)."""
+    estilo = dict(grid=False, domain=False, tickColor=EJE)
+    fechas = pd.to_datetime(pd.Series(periodos)).dropna()
+    if fechas.empty or resolucion == "horaria":
+        return alt.Axis(**estilo)
+    if resolucion == "diaria":
+        dias = (fechas.max() - fechas.min()).days + 1
+        if dias > DIAS_CON_MARCA_DIARIA:
+            return alt.Axis(**estilo)
+        paso = 1 if dias <= 10 else 2 if dias <= 20 else 7
+        return alt.Axis(**estilo, tickCount={"interval": "day", "step": paso}, format="%d %b")
+    meses = (fechas.max().year - fechas.min().year) * 12 + fechas.max().month - fechas.min().month + 1
+    paso = next(p for p in (1, 2, 3, 6, 12, 24) if meses / p <= 12)
+    return alt.Axis(**estilo, tickCount={"interval": "month", "step": paso}, format="%b %Y")
 
 
 def grafica_poe(s, resolucion):
     tramo, aislado = tramos(s["periodo"], resolucion)
     d = s.assign(tramo=tramo.values, aislado=aislado.values)
     fmt = {"horaria": "%d %b %Y %H:%M", "diaria": "%d %b %Y", "mensual": "%b %Y"}[resolucion]
-    x = alt.X("periodo:T", title=None, axis=alt.Axis(grid=False, domain=False, tickColor=EJE))
+    x = alt.X("periodo:T", title=None, axis=eje_tiempo(s["periodo"], resolucion))
     y = alt.Y("poe:Q", title=None, axis=alt.Axis(orient="right", gridColor=REJILLA, domain=False, format=",.0f"))
     tip = [alt.Tooltip("periodo:T", title="Periodo", format=fmt),
            alt.Tooltip("poe:Q", title="POE (USD/MWh)", format=",.2f")]
@@ -159,8 +179,7 @@ with barra, st.container(key="marca", horizontal=True, vertical_alignment="cente
     logo()
     with st.container(key="marca_texto"):
         st.title("Guatemala Price Explorer")
-        st.caption("Precio de Oportunidad de la Energía · Mercado Mayorista de Guatemala (AMM) · USD/MWh · "
-                   "datos diarios publicados, no en tiempo real")
+        st.caption("POE · Mercado Mayorista (AMM) · USD/MWh")
 
 if not (gd.GT_DIR / "metadata.json").is_file():
     st.info("Los datos públicos de Guatemala todavía no están disponibles en esta publicación.")
