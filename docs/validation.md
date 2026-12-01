@@ -1,5 +1,17 @@
 # Validaciones y aceptación pendiente
 
+## 2026-12-01 · v0.11.1 Franja superior «central y orquesta» (Issue #19)
+
+Solo presentación, sobre v0.11.0. Arriba de la app, antes de «← Mercados», una franja decorativa con la toma aprobada
+por Lalo (central nuclear, fachada de ladrillo y la orquesta en los ventanales, a escala pequeña; original en
+edarji/edarji.net, rama `diseno/central-y-orquesta`). Imágenes en `static/central-orquesta-{800,1600}.webp`
+(21 y 88 KB) servidas con `enableStaticServing` (no en base64, no viajan en cada rerun); `srcset` elige 800 en móvil.
+Alto `clamp(120px,16vw,220px)` en escritorio y 132 px en móvil; se desvanece al negro y no entra en la barra fija.
+`aria-hidden`, `alt=""`. Ningún cálculo, filtro, URL, CSV ni paquete cambia.
+
+- Revisado a 1440, 1280, 390 y 320 px: imagen cargada y sin desplazamiento lateral (`scrollWidth` = ancho).
+- Capturas: `docs/capturas/v0.11.1-franja-orquesta/`.
+
 ## 2026-11-30 · v0.11.0 Dark Trading sobre la app vigente (Issue #49)
 
 Solo presentación: `.streamlit/config.toml` pasa a `base = "dark"` (fondo #000000, tarjetas #1C1C1E, bordes #2C2C2E,

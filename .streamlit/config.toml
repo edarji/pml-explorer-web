@@ -2,6 +2,8 @@
 headless = true
 enableCORS = true
 enableXsrfProtection = true
+# v0.11.1 · Sirve static/ en app/static/ (franja superior «central y orquesta»).
+enableStaticServing = true
 
 [browser]
 gatherUsageStats = false
