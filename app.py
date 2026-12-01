@@ -613,6 +613,13 @@ button[kind=primary],button[kind=primary] p{color:#000}
 .dem-ley i.pron{border-top-color:#8E8E93}
 .dem-aviso{background:#2A2416;color:#FFD580}
 .dem-pie a{color:#4DA3FF}
+/* La franja editorial queda fuera de la barra fija y se desplaza con la página. */
+.franja-industrial{display:flex;justify-content:center;width:100%;height:clamp(104px,9vw,118px);overflow:hidden;
+  background-color:#080708;background-image:linear-gradient(#050405a8,#050405a8),var(--ladrillo-industrial);
+  background-position:center;background-size:auto,auto 38px}
+.franja-industrial img{display:block;height:100%;width:auto;max-width:100%;object-fit:contain;
+  mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent)}
+@media (max-width:820px){.franja-industrial{height:clamp(65px,18vw,74px)}}
 /* Foco de teclado visible sobre negro en botones, selectores y enlaces. */
 .block-container button:focus-visible,.block-container a:focus-visible,[data-baseweb=select]:focus-within{outline:2px solid #FFB000;outline-offset:2px}
 </style>"""
@@ -2873,6 +2880,15 @@ st.set_page_config(page_title="PML Explorer", page_icon=str(ASSETS / "logo.svg")
 st.html(ESTILOS)
 # H01: regreso explícito al sitio editorial, fuera de cualquier panel para que se vea en las tres vistas.
 st.markdown(f"[← Mercados · edarji.net]({SITIO_MERCADOS})")
+foto_industrial = ASSETS / "franja-industrial.webp"
+ladrillo_industrial = ASSETS / "ladrillo-industrial.webp"
+if foto_industrial.is_file() and ladrillo_industrial.is_file():
+    foto_b64 = base64.b64encode(foto_industrial.read_bytes()).decode("ascii")
+    ladrillo_b64 = base64.b64encode(ladrillo_industrial.read_bytes()).decode("ascii")
+    st.html(
+        f'<div class="franja-industrial" aria-hidden="true" style="--ladrillo-industrial:url(data:image/webp;base64,{ladrillo_b64})">'
+        f'<img alt="" src="data:image/webp;base64,{foto_b64}"></div>'
+    )
 # v0.8.2 · Barra superior fija (sticky): marca compacta y, más abajo en el código (tras leer el paquete), precio,
 # solista activo, rangos, fechas y estado del paquete. Ver CSS «Terminal persistente».
 barra = st.container(key="barra", horizontal=True, vertical_alignment="center", gap="medium")
