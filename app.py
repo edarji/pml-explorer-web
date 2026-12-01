@@ -30,7 +30,7 @@ from vista1 import (DATA_DIR, RESOLUCIONES, UMBRAL_DESCUADRE, DatosNoDisponibles
                     cobertura_horaria, estadisticas, huella_paquete,
                     inspeccionar_paquete, marcar_periodos, metadata, observado, serie)
 
-VERSION_APP = "v0.11.1 beta"  # versión de la aplicación; el esquema de datos y la fecha vienen del paquete
+VERSION_APP = "v0.11.2 beta"  # versión de la aplicación; el esquema de datos y la fecha vienen del paquete
 REPO = "https://github.com/edarji/pml-explorer-web/blob/main"
 COBERTURA_ESCASA = 80  # % de horas con dato bajo el cual se advierte explícitamente
 SITIO_MERCADOS = "https://edarji.net/mercados/"
@@ -616,13 +616,34 @@ button[kind=primary],button[kind=primary] p{color:#000}
 /* Foco de teclado visible sobre negro en botones, selectores y enlaces. */
 .block-container button:focus-visible,.block-container a:focus-visible,[data-baseweb=select]:focus-within{outline:2px solid #FFB000;outline-offset:2px}
 /* v0.11.1 · Franja superior «central y orquesta» (arte aprobado por Lalo, Issue #19): central nuclear y la orquesta
-   en los ventanales, a escala pequeña. Decorativa y opaca; se desvanece hacia el negro y no entra en la barra fija. */
+   en los ventanales, a escala pequeña. Móvil (≤ 640 px): franja propia arriba, que se desvanece hacia el negro. */
 .franja{position:relative;height:clamp(120px,16vw,220px);margin:0 0 .4rem;overflow:hidden;border-radius:.5rem;
   background:#0B0B0C}
 .franja img{width:100%;height:100%;object-fit:cover;object-position:50% 62%;display:block}
 .franja::after{content:"";position:absolute;inset:0;pointer-events:none;
   background:linear-gradient(0deg,#000 0%,rgba(0,0,0,0) 38%)}
 @media (max-width:640px){.franja{height:132px;border-radius:.35rem}.franja img{object-position:50% 55%}}
+/* v0.11.2 · Cabecera hasta la línea del ticker (Lalo, Issue #19): en > 640 px la toma es una capa a todo el ancho
+   detrás del contenedor principal, desde arriba hasta el borde superior del ticker (--alto-cabecera, medido por
+   CABECERA_JS). La franja queda
+   como hueco transparente; marca y controles van sobre la imagen con una sombra para leerse. La barra es transparente
+   en reposo y vuelve a negro opaco en cuanto se pega al desplazarse (data-barra-pegada en el documento, también por script). */
+@media (min-width:641px){
+.block-container{position:relative;z-index:0}
+.block-container::before{content:"";position:absolute;z-index:-1;top:0;left:calc(50% - 50vw);width:100vw;
+  height:var(--alto-cabecera,460px);pointer-events:none;background:
+  linear-gradient(180deg,rgba(0,0,0,0) 0,rgba(0,0,0,0) calc(100% - 15rem),rgba(0,0,0,.62) calc(100% - 8.5rem),
+    rgba(0,0,0,.8) 100%),
+  linear-gradient(90deg,rgba(0,0,0,.55) 0,rgba(0,0,0,0) 38%),
+  url("app/static/central-orquesta-1600.webp") 50% 70%/max(100%,calc(var(--alto-cabecera,460px)*3)) auto no-repeat #000}
+[data-testid=stMain]{overflow-x:clip}
+.franja{height:clamp(110px,13vw,200px);background:transparent;margin:0}
+.franja img,.franja::after{display:none}
+html:not([data-barra-pegada]) [data-testid=stHeader]{background:transparent}
+html:not([data-barra-pegada]) .st-key-barra{background:transparent;box-shadow:none}
+.st-key-barra .st-key-marca h1,.st-key-barra .st-key-marca [data-testid=stCaptionContainer]{
+  text-shadow:0 1px 3px rgba(0,0,0,.9)}
+}
 </style>"""
 ASSETS = Path(__file__).resolve().parent / "assets"
 NARANJA = "#FFB000"  # v0.6.3: ámbar del logo sax (nombre conservado: es la serie principal en las tres vistas)
@@ -2779,6 +2800,35 @@ ALTO_BARRA_JS = """<script>
 </script>"""
 
 
+CABECERA_JS = """<script>
+/* v0.11.2 · Cabecera hasta el ticker: --alto-cabecera = distancia del borde superior del contenedor principal al borde
+   superior del ticker; data-barra-pegada en el documento cuando la barra ya se pegó (la imagen pasó por debajo del ticker). */
+(() => { if (window.__cabecera) return; window.__cabecera = 1;
+  const raiz = document.documentElement;
+  const desplazado = (el) => { for (let e = el; e; e = e.parentElement) if (e.scrollTop > 0) return true;
+                               return window.scrollY > 0; };
+  const medir = () => {
+    const c = document.querySelector('.block-container'), t = document.querySelector('.st-key-ticker');
+    if (!c || !t) return;
+    const arriba = c.getBoundingClientRect().top, linea = t.getBoundingClientRect().top;
+    if (!desplazado(c)) {  // en reposo la barra no está pegada: se mide la distancia real hasta el ticker
+      window.__altoCabecera = Math.round(linea - arriba);
+      raiz.style.setProperty('--alto-cabecera', window.__altoCabecera + 'px');
+      delete raiz.dataset.barraPegada; return;
+    }
+    if (linea - 1 > arriba + (window.__altoCabecera || 0)) raiz.dataset.barraPegada = '1';
+    else delete raiz.dataset.barraPegada;
+  };
+  let pendiente = false;
+  const pedir = () => { if (pendiente) return; pendiente = true;
+                        requestAnimationFrame(() => { pendiente = false; medir(); }); };
+  document.addEventListener('scroll', pedir, {capture: true, passive: true});
+  window.addEventListener('resize', pedir);
+  new MutationObserver(pedir).observe(document.body, {childList: true, subtree: true});
+  medir(); })();
+</script>"""
+
+
 def texto_solista(en_solo, modo_pnd):
     """v0.8.2 · Nombre corto del protagonista para la barra superior (o «Mercado» si no hay detalle abierto)."""
     if not en_solo:
@@ -2957,7 +3007,7 @@ limites_activos = PND["limites"] if modo_pnd else limites
 chip.markdown(f'<div class="chips"><a class="chip-demanda" href="#demanda-sen">Demanda</a>'
               f'<a class="chip-cambiar" href="#elige-solista">Cambiar {"zona" if modo_pnd else "nodo"}</a></div>',
               unsafe_allow_html=True)
-st.html(ALTO_BARRA_JS, unsafe_allow_javascript=True)
+st.html(ALTO_BARRA_JS.replace("</script>", "") + CABECERA_JS.replace("<script>", ""), unsafe_allow_javascript=True)
 with barra:
     barra_controles(limites_activos, en_solo, modo_pnd)
     cinta_pnd()
