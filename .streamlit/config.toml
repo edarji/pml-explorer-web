@@ -6,19 +6,19 @@ enableXsrfProtection = true
 [browser]
 gatherUsageStats = false
 
-# v0.8.0 · «Graphite híbrido» (dirección de producto, Issue #19 / PR #24, 2026-11-20): fondo gris tipo Apple Bolsa,
-# tarjetas claras, panel de análisis grafito y serie ámbar. Sustituye al fondo negro de Dark Trading (v0.6.3–v0.7.0).
-# Solo presentación: ningún cálculo cambia. Los colores del panel grafito se fijan en ESTILOS (app.py).
+# v0.11.0 · «Dark Trading» sobre la app vigente (Issue #49, seguimiento #19): vuelve el negro de v0.6.3 (PR #20) en
+# continuidad con la portada y /mercados/ de edarji.net. Fondo #000, bandejas #111113, tarjetas #1C1C1E, bordes #2C2C2E,
+# texto #F2F2F7 / #A1A1A6; ámbar PML #FFB000, azul PND #0A84FF. Solo presentación: ningún cálculo cambia.
 [theme]
-base = "light"
-backgroundColor = "#E8E9EC"
-secondaryBackgroundColor = "#F7F7F8"
-textColor = "#1C1C1E"
+base = "dark"
+backgroundColor = "#000000"
+secondaryBackgroundColor = "#1C1C1E"
+textColor = "#F2F2F7"
 primaryColor = "#FFB000"
-borderColor = "#D5D7DB"
-linkColor = "#8A5300"
+borderColor = "#2C2C2E"
+linkColor = "#FFB000"
 font = "sans-serif"
 baseRadius = "0.5rem"
-greenColor = "#1E8E3E"
-redColor = "#D70015"
+greenColor = "#30D158"
+redColor = "#FF453A"
 chartCategoricalColors = ["#FFB000", "#0A84FF", "#8E8E93", "#30D158"]

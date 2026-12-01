@@ -1,5 +1,21 @@
 # Validaciones y aceptación pendiente
 
+## 2026-11-30 · v0.11.0 Dark Trading sobre la app vigente (Issue #49)
+
+Solo presentación: `.streamlit/config.toml` pasa a `base = "dark"` (fondo #000000, tarjetas #1C1C1E, bordes #2C2C2E,
+texto #F2F2F7) y un bloque final de `ESTILOS` sustituye los colores claros de v0.8.0–v0.10.0 (bandejas #111113,
+secundario #A1A1A6, ámbar PML #FFB000, azul PND #0A84FF). Gráficas: `FONDO`, `EJE`, `REJILLA`, `GRIS_YOY`, paletas de
+Chaly's Bebop, distribución, demanda y congestión positiva PND (`GRAFITO`, ahora claro) ajustadas a fondo negro;
+`configurar()` usa texto claro por omisión. Ningún cálculo, filtro, URL, CSV ni paquete cambia.
+
+- Recorrido revisado a 1440, 1280, 390 y 320 px: entrada (ENSEMBLE), PML histórico, YoY, PND, spread, componentes,
+  Chaly's Bebop PML y PND, ticker y demanda. Sin desplazamiento lateral (`scrollWidth` = ancho en los 32 casos).
+- Menús: «Fechas» abierto, búsqueda de nodo desplegada, pestañas, pastillas y grupos segmentados; estado de error de un
+  enlace fuera del paquete. Foco de teclado ámbar visible en pastillas y botones.
+- Contraste de texto normal: #F2F2F7/#000 19:1; #A1A1A6 sobre #111113 7.3:1 y sobre #1C1C1E 6.6:1; negro sobre ámbar
+  11.5:1; negro sobre rojo #FF453A 6.0:1 y sobre verde #30D158 11:1.
+- Capturas: `docs/capturas/v0.11.0-dark-trading/`.
+
 ## 2026-11-28 · v0.10.0 Operación · Demanda, panel derecho (Issue #32)
 
 Servidor local leyendo la publicación real de la rama `datos-demanda` copiada a `tests/fixtures/demanda` (2026-11-28 06:10 CDMX: el 27 completo y el 28 hasta la hora 6, 10 gerencias); `main` = v0.9.2 (`5abe459`).
