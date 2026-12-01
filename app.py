@@ -30,7 +30,7 @@ from vista1 import (DATA_DIR, RESOLUCIONES, UMBRAL_DESCUADRE, DatosNoDisponibles
                     cobertura_horaria, estadisticas, huella_paquete,
                     inspeccionar_paquete, marcar_periodos, metadata, observado, serie)
 
-VERSION_APP = "v0.11.0 beta"  # versión de la aplicación; el esquema de datos y la fecha vienen del paquete
+VERSION_APP = "v0.11.1 beta"  # versión de la aplicación; el esquema de datos y la fecha vienen del paquete
 REPO = "https://github.com/edarji/pml-explorer-web/blob/main"
 COBERTURA_ESCASA = 80  # % de horas con dato bajo el cual se advierte explícitamente
 SITIO_MERCADOS = "https://edarji.net/mercados/"
@@ -615,6 +615,14 @@ button[kind=primary],button[kind=primary] p{color:#000}
 .dem-pie a{color:#4DA3FF}
 /* Foco de teclado visible sobre negro en botones, selectores y enlaces. */
 .block-container button:focus-visible,.block-container a:focus-visible,[data-baseweb=select]:focus-within{outline:2px solid #FFB000;outline-offset:2px}
+/* v0.11.1 · Franja superior «central y orquesta» (arte aprobado por Lalo, Issue #19): central nuclear y la orquesta
+   en los ventanales, a escala pequeña. Decorativa y opaca; se desvanece hacia el negro y no entra en la barra fija. */
+.franja{position:relative;height:clamp(120px,16vw,220px);margin:0 0 .4rem;overflow:hidden;border-radius:.5rem;
+  background:#0B0B0C}
+.franja img{width:100%;height:100%;object-fit:cover;object-position:50% 62%;display:block}
+.franja::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(0deg,#000 0%,rgba(0,0,0,0) 38%)}
+@media (max-width:640px){.franja{height:132px;border-radius:.35rem}.franja img{object-position:50% 55%}}
 </style>"""
 ASSETS = Path(__file__).resolve().parent / "assets"
 NARANJA = "#FFB000"  # v0.6.3: ámbar del logo sax (nombre conservado: es la serie principal en las tres vistas)
@@ -651,6 +659,15 @@ DEGRADADOS = {c: alt.Gradient(gradient="linear", x1=1, x2=1, y1=0, y2=1, stops=[
 GRAFITO = "#E5E5EA"    # v0.8.1 · congestión positiva en PND: la línea ya es azul y las barras no deben confundirse
                        # (v0.11.0: sobre negro pasa a claro; el #3A4250 no se veía y un gris se confundía con < 0)
 RANKING_N = 5          # filas de «Más caros» y «Más baratos»
+
+
+def franja():
+    """v0.11.1 · Franja superior con la toma «central y orquesta» (decorativa). Las imágenes se sirven desde `static/`
+    (`enableStaticServing`), no en base64: no viajan en cada rerun."""
+    st.html('<div class="franja" aria-hidden="true"><img alt="" decoding="async" '
+            'src="app/static/central-orquesta-1600.webp" '
+            'srcset="app/static/central-orquesta-800.webp 800w, app/static/central-orquesta-1600.webp 1600w" '
+            'sizes="(max-width: 640px) 100vw, min(100vw, 1640px)" width="1600" height="533"></div>')
 
 
 def logo():
@@ -2871,6 +2888,7 @@ def conservar_widgets():
 st.set_page_config(page_title="PML Explorer", page_icon=str(ASSETS / "logo.svg"), layout="wide",
                    initial_sidebar_state="collapsed")
 st.html(ESTILOS)
+franja()
 # H01: regreso explícito al sitio editorial, fuera de cualquier panel para que se vea en las tres vistas.
 st.markdown(f"[← Mercados · edarji.net]({SITIO_MERCADOS})")
 # v0.8.2 · Barra superior fija (sticky): marca compacta y, más abajo en el código (tras leer el paquete), precio,
