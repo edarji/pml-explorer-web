@@ -1,5 +1,20 @@
 # Validaciones y aceptación pendiente
 
+## 2026-12-01 · v0.11.2 Cabecera hasta la línea del ticker (Issue #19)
+
+Pedido de Lalo sobre v0.11.1: la toma «central y orquesta» baja hasta el borde superior del ticker. En > 640 px es
+una capa a todo el ancho detrás del contenedor principal (`.block-container::before`), con alto `--alto-cabecera`
+que mide un script (mismo bloque que `ALTO_BARRA_JS`) desde arriba hasta `.st-key-ticker`. Marca, controles y el
+encabezado de Streamlit son transparentes en reposo, con sombra para leerse; en cuanto la barra se pega al desplazarse,
+el script marca `data-barra-pegada` y la barra vuelve a negro opaco. En ≤ 640 px sigue la franja propia de v0.11.1.
+Ningún cálculo, filtro, URL, CSV ni paquete cambia.
+
+- Revisado a 1920, 1440, 1280, 1024 y 390 px: la imagen termina en la línea del ticker; al bajar, la barra queda negra
+  y al volver arriba transparente; sin desplazamiento lateral.
+- Nota: un comentario con una etiqueta HTML dentro del script hacía que Streamlit descartara el bloque entero (y con él
+  `--alto-barra`); la prueba `test_franja.py` lo vigila.
+- Capturas: `docs/capturas/v0.11.2-cabecera-ticker/`.
+
 ## 2026-12-01 · v0.11.1 Franja superior «central y orquesta» (Issue #19)
 
 Solo presentación, sobre v0.11.0. Arriba de la app, antes de «← Mercados», una franja decorativa con la toma aprobada
