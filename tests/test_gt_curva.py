@@ -39,6 +39,21 @@ class CasoBase(unittest.TestCase):
         self.assertAlmostEqual(float((datos["x1"] - datos["x0"]).sum()), float(datos["mw"].sum()))
         self.assertAlmostEqual(float(datos["x1"].max()), self.c.mw_total)
 
+    def test_cobertura_por_separado(self):
+        r = gc.resumen(self.c)
+        self.assertEqual((r["mw_costo_cero"], r["sin_mw"], r["faltantes"], r["mw_negativo"]), (150, 1, 0, 0))
+
+    def test_lista_conserva_excluidos(self):
+        l = gc.lista(self.c)
+        self.assertEqual(list(l["id"]), ["A", "B", "D", "C"])
+        self.assertEqual(l.iloc[-1]["motivo"], "sin_mw")
+        self.assertAlmostEqual(float(l.loc[l["motivo"] == "", "mw"].sum()), self.c.mw_total)
+
+    def test_costo_cero_sin_altura_ficticia(self):
+        ceros = self.c.bloques[self.c.bloques["precio"] == 0]
+        self.assertEqual(list(ceros["precio"]), [0, 0])
+        self.assertEqual(float((ceros["x1"] - ceros["x0"]).sum()), 150)
+
     def test_precio_en(self):
         self.assertEqual(gc.precio_en(self.c, 120), 0)
         self.assertEqual(gc.precio_en(self.c, 150), 0)
@@ -131,6 +146,12 @@ class BandasYVersiones(unittest.TestCase):
             totales[v] = c.mw_total
         self.assertEqual(totales, {"WEB": 150, "V1": 180})
 
+    def test_vigente_al_corte(self):
+        f, t = self._tabla()
+        self.assertIsNone(gc.vigente(t, f, pd.Timestamp("2030-01-01T19:00Z")))
+        self.assertEqual(gc.vigente(t, f, pd.Timestamp("2030-01-01T23:00Z")), "WEB")
+        self.assertEqual(gc.vigente(t, f, pd.Timestamp("2030-01-02T03:00Z")), "V1")
+
     def test_activacion_apagada_por_defecto(self):
         self.assertFalse(gc.disponible(entorno={}))
         self.assertFalse(gc.disponible(entorno={gc.VARIABLE_ACTIVACION: "1"}, archivo="/no/existe.parquet"))
@@ -143,9 +164,10 @@ class Grafica(unittest.TestCase):
         except ImportError:
             self.skipTest("altair no instalado")
         c = gc.construir_curva(ofertas(["A", "B", "C", "D"], [100, 50, 0, 200], [0, 0, 100, 75]))
-        spec = gc.grafica(c, demanda_mw=120).to_dict()
-        datos = next(iter(spec["datasets"].values()))
+        spec = gc.grafica(c, demanda_mw=120, marginal_id="D").to_dict()
+        datos = [v for v in spec["datasets"].values() if v and "x1" in v[0]][0]
         self.assertEqual(len(datos), 3)
+        self.assertEqual({r["tecnologia"] for r in datos}, {gc.TECNOLOGIA_DESCONOCIDA})
         self.assertAlmostEqual(sum(r["x1"] - r["x0"] for r in datos), 350)
 
 

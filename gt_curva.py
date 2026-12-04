@@ -34,9 +34,11 @@ BANDAS = (
     ("DEMANDA MEDIA_21:00_22:59", range(21, 23)),
     ("DEMANDA MINIMA_23:00_23:59", range(23, 24)),
 )
-COLUMNAS_OFERTA = ("fecha_operacion", "version_id", "emitido_ts", "banda", "id", "nombre", "mw_disponible",
-                   "cvg_usd_mwh", "fpne", "precio_nodo_usd_mwh")
-PRECIOS = {"precio_nodo_usd_mwh": "Precio referido al nodo (CVG ÷ FPNE)", "cvg_usd_mwh": "Costo variable declarado (CVG)"}
+COLUMNAS_OFERTA = ("fecha_operacion", "version_id", "emitido_ts", "banda", "id", "nombre", "tecnologia",
+                   "mw_disponible", "cvg_usd_mwh", "fpne", "precio_nodo_usd_mwh")
+# Especificación (#8): altura = CVG registrado. El precio referido al nodo queda como lectura alternativa.
+PRECIOS = {"cvg_usd_mwh": "CVG declarado (USD/MWh)", "precio_nodo_usd_mwh": "Precio referido al nodo (CVG ÷ FPNE)"}
+TECNOLOGIA_DESCONOCIDA = "Desconocida"
 
 
 def banda_de_hora(hora):
@@ -95,11 +97,22 @@ def construir_curva(ofertas, mw="mw", precio="precio", ident="id"):
 
 
 def resumen(curva):
-    """MW totales y MW por escalón de precio (precio, mw), en orden de mérito."""
-    b = curva.bloques
+    """Cobertura de la curva: MW totales, MW con costo 0, escalones (precio, mw) y descartes por motivo, por separado."""
+    b, e = curva.bloques, curva.excluidas
     por_precio = b.groupby("precio", sort=True)["mw"].sum().reset_index()
-    return {"mw_total": curva.mw_total, "bloques": int(len(b)), "excluidas": int(len(curva.excluidas)),
+    motivos = e["motivo"].value_counts()
+    return {"mw_total": curva.mw_total, "mw_costo_cero": float(b.loc[b["precio"] == 0, "mw"].sum()),
+            "bloques": int(len(b)), "excluidas": int(len(e)),
+            "sin_mw": int(motivos.get("sin_mw", 0)), "faltantes": int(motivos.get("faltante", 0)),
+            "mw_negativo": int(motivos.get("mw_negativo", 0)),
             "por_precio": list(map(tuple, por_precio.itertuples(index=False, name=None)))}
+
+
+def lista(curva):
+    """Listado sincronizado: bloques en orden de mérito y, después, los excluidos con su motivo (no se pierden)."""
+    b = curva.bloques.assign(orden=range(1, len(curva.bloques) + 1), motivo="")
+    e = curva.excluidas.assign(orden=pd.NA)
+    return pd.concat([b, e], ignore_index=True)
 
 
 def precio_en(curva, demanda_mw):
@@ -131,26 +144,53 @@ def versiones(ofertas, fecha):
     return list(v.sort_values(["emitido_ts", "version_id"])["version_id"])
 
 
+def vigente(ofertas, fecha, corte_ts):
+    """Versión vigente al corte: la de mayor hora de emisión anterior o igual al corte. None si no hay."""
+    v = ofertas[(ofertas["fecha_operacion"] == fecha) & (ofertas["emitido_ts"] <= corte_ts)]
+    if v.empty:
+        return None
+    return v.sort_values(["emitido_ts", "version_id"]).iloc[-1]["version_id"]
+
+
 def disponible(entorno=None, archivo=ARCHIVO_PRIVADO):
     """La vista solo se activa con la variable explícita y el archivo privado local. En producción: False."""
     entorno = os.environ if entorno is None else entorno
     return entorno.get(VARIABLE_ACTIVACION) == "1" and Path(archivo).is_file()
 
 
-def grafica(curva, color="#FFB000", demanda_mw=None, titulo_precio="USD/MWh"):
-    """Marimekko: un rectángulo por bloque, de x0 a x1 y de 0 al precio (negativos bajo cero)."""
+def grafica(curva, demanda_mw=None, marginal_id=None, titulo_precio="CVG (USD/MWh)", contexto=None):
+    """Marimekko: rectángulo por bloque de x0 a x1 (MW acumulados, eje lineal) y de 0 al precio (negativos bajo cero).
+
+    Bajo el eje, una franja fuera de la escala de precios identifica la tecnología de cada bloque, para que los de
+    costo 0 (altura exactamente 0, sin altura ficticia) sigan visibles y con tooltip. `contexto` agrega al tooltip
+    banda, versión y fuente. La línea de demanda es opcional; la unidad marginal oficial se resalta si se indica.
+    """
     import altair as alt
 
     d = curva.bloques.copy()
     d["base"] = 0.0
-    tip = [alt.Tooltip("id:N", title="Bloque"), alt.Tooltip("mw:Q", title="MW", format=",.1f"),
+    if "tecnologia" not in d.columns:
+        d["tecnologia"] = TECNOLOGIA_DESCONOCIDA
+    d["tecnologia"] = d["tecnologia"].fillna(TECNOLOGIA_DESCONOCIDA).astype(str)
+    d["marginal"] = d["id"] == marginal_id if marginal_id is not None else False
+    for k, v in (contexto or {}).items():
+        d[k] = str(v)
+    tip = [alt.Tooltip("id:N", title="Bloque"), alt.Tooltip("tecnologia:N", title="Tecnología"),
+           alt.Tooltip("mw:Q", title="MW disponibles", format=",.1f"),
            alt.Tooltip("precio:Q", title=titulo_precio, format=",.2f"),
            alt.Tooltip("x1:Q", title="MW acumulados", format=",.1f")]
     if "nombre" in d.columns:
         tip.insert(1, alt.Tooltip("nombre:N", title="Central"))
-    capas = [alt.Chart(d).mark_rect(color=color, opacity=.85, stroke="#1b1b1b", strokeWidth=.5).encode(
-        x=alt.X("x0:Q", title="MW acumulados"), x2="x1:Q",
-        y=alt.Y("base:Q", title=titulo_precio), y2="precio:Q", tooltip=tip)]
+    tip += [alt.Tooltip(f"{k}:N", title=k.capitalize()) for k in (contexto or {})]
+    x = alt.X("x0:Q", title="MW acumulados", scale=alt.Scale(zero=True, nice=False))
+    color = alt.Color("tecnologia:N", title="Tecnología", legend=alt.Legend(orient="bottom"))
+    capas = [alt.Chart(d).mark_rect(opacity=.85).encode(
+        x=x, x2="x1:Q", y=alt.Y("base:Q", title=titulo_precio), y2="precio:Q", color=color, tooltip=tip,
+        stroke=alt.condition("datum.marginal", alt.value("#FFFFFF"), alt.value("#1b1b1b")),
+        strokeWidth=alt.condition("datum.marginal", alt.value(2), alt.value(.5)))]
     if demanda_mw is not None:
-        capas.append(alt.Chart(pd.DataFrame({"x": [demanda_mw]})).mark_rule(strokeDash=[4, 3]).encode(x="x:Q"))
-    return alt.layer(*capas).properties(height=340)
+        capas.append(alt.Chart(pd.DataFrame({"x0": [demanda_mw]})).mark_rule(strokeDash=[4, 3]).encode(x="x0:Q"))
+    curva_alt = alt.layer(*capas).properties(height=320)
+    franja = alt.Chart(d).mark_rect().encode(x=alt.X("x0:Q", title=None, axis=None), x2="x1:Q", color=color,
+                                              tooltip=tip).properties(height=12)
+    return alt.vconcat(curva_alt, franja, spacing=2).resolve_scale(x="shared", color="shared")

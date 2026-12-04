@@ -168,20 +168,32 @@ def tarjeta_merito():
     """Merit Order (Marimekko) sincronizada con fecha / hora GT / versión. Solo con la fuente privada local."""
     ofertas = pd.read_parquet(gcv.ARCHIVO_PRIVADO)
     with st.container(key="tarjeta_merito"):
-        st.markdown("**Merit Order** · curva de oferta disponible por bloque (borrador, no validado; no es el POE)")
+        st.markdown("**Merit Order** · curva de oferta disponible por bloque (borrador, no validado)")
         fechas = sorted(ofertas["fecha_operacion"].unique())
         c1, c2, c3, c4 = st.columns(4)
         fecha = c1.selectbox("Fecha de operación", fechas, index=len(fechas) - 1, key="mo_fecha")
-        hora = c2.selectbox("Hora GT (inicio)", list(range(24)), index=19, key="mo_hora", format_func=lambda h: f"{h:02d}:00")
+        hora = c2.selectbox("Hora GT (inicio)", list(range(24)), index=19, key="mo_hora",
+                            format_func=lambda h: f"{h:02d}:00")
         vers = gcv.versiones(ofertas, fecha)
         version = c3.selectbox("Versión (por emisión)", vers, index=len(vers) - 1, key="mo_version")
-        col_precio = c4.selectbox("Precio", list(gcv.PRECIOS), format_func=gcv.PRECIOS.get, key="mo_precio")
-        curva = gcv.construir_curva(gcv.seleccionar(ofertas, fecha, hora, version), mw="mw_disponible",
-                                    precio=col_precio)
-        st.altair_chart(configurar(gcv.grafica(curva, color=AMBAR)), width="stretch")
-        st.caption(f"{gcv.banda_de_hora(hora)} · {len(curva.bloques)} bloques · {curva.mw_total:,.1f} MW · "
-                   f"{len(curva.excluidas)} excluidos (sin MW o faltantes; nada se imputa)")
-        st.dataframe(curva.bloques, hide_index=True, width="stretch", height=240)
+        col_precio = c4.selectbox("Altura", list(gcv.PRECIOS), format_func=gcv.PRECIOS.get, key="mo_precio")
+        sel = gcv.seleccionar(ofertas, fecha, hora, version)
+        curva = gcv.construir_curva(sel, mw="mw_disponible", precio=col_precio)
+        emitido = sel["emitido_ts"].max() if len(sel) else None
+        contexto = {"banda": gcv.banda_de_hora(hora), "version": version, "emitido": emitido,
+                    "fuente": "AMM · programa de despacho diario, hoja LDM"}
+        lista_col, graf_col = st.columns([1, 2.4], gap="large")
+        with graf_col:
+            st.altair_chart(configurar(gcv.grafica(curva, titulo_precio=gcv.PRECIOS[col_precio], contexto=contexto)),
+                            width="stretch")
+        with lista_col:
+            st.dataframe(gcv.lista(curva), hide_index=True, width="stretch", height=360)
+        r = gcv.resumen(curva)
+        st.caption(f"{contexto['banda']} · versión {version} emitida {emitido} · {r['bloques']} bloques, "
+                   f"{r['mw_total']:,.1f} MW ({r['mw_costo_cero']:,.1f} MW a costo 0) · descartados: {r['sin_mw']} "
+                   f"sin MW, {r['faltantes']} faltantes, {r['mw_negativo']} con MW inválido. Nada se imputa. La curva "
+                   "no reproduce el despacho (restricciones, mínimos, reservas, intercambios y carga parcial no "
+                   "modelados); importaciones no se suman al parque nacional.")
 
 
 def cargar(clave):

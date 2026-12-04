@@ -52,6 +52,7 @@ banda × bloque:
 | banda | str | etiqueta literal de la lista LDM |
 | id | str | Nemo |
 | nombre | str | Planta generadora |
+| tecnologia | str | grupo de PROGRAMA (fila de tecnologías); «Desconocida» si el bloque no tiene columna |
 | mw_disponible | float | potencia disponible de la banda |
 | cvg_usd_mwh | float | costo variable de la lista base |
 | fpne | float | factor de la lista de banda |
@@ -59,10 +60,15 @@ banda × bloque:
 
 ## Construcción (`gt_curva.construir_curva`)
 
+Altura por defecto = CVG declarado (especificación de #8); el precio referido al nodo es lectura alternativa.
 Orden por precio ascendente y empates por id; ancho = MW; MW = 0 sin banda; faltantes y MW negativos excluidos con
 motivo, nunca imputados; precios negativos admitidos. Invariante: suma de MW de la lista = ancho total dibujado.
 `precio_en` es una lectura de la curva, **no el POE oficial** (restricciones, intercambios y carga parcial no
 modelados).
+
+La lista (`gt_curva.lista`) conserva los bloques excluidos con su motivo; `resumen` separa MW a costo 0, bloques sin
+MW, faltantes y MW inválidos. `vigente` elige la versión de mayor emisión al corte. Bajo el eje X, una franja fuera
+de la escala de precios identifica la tecnología, de modo que los bloques a costo 0 conservan ancho y tooltip.
 
 ## Activación
 
