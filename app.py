@@ -12,6 +12,7 @@ import pandas as pd
 import streamlit as st
 
 import catalogo as cat_nodos
+import demanda as dem
 import ensemble as ens
 import exportar
 import estacional
@@ -19,7 +20,7 @@ import pnd as pnd_zonas
 import ticker
 import yoy as comparar_yoy
 
-from enlaces import OPCIONALES, PARAMETROS, VISTAS_URL, construir_enlace, leer_enlace
+from enlaces import OPCIONALES, PARAMETROS, VISTAS_PND, VISTAS_URL, construir_enlace, leer_enlace
 from escena import ENSEMBLE, SOLO, enlace_ensemble, escena_de_enlace
 from rangos import RANGOS_RAPIDOS, motivo_no_permitida, rango_rapido, resoluciones_permitidas
 from vista2 import diferencial, resumen
@@ -29,7 +30,7 @@ from vista1 import (DATA_DIR, RESOLUCIONES, UMBRAL_DESCUADRE, DatosNoDisponibles
                     cobertura_horaria, estadisticas, huella_paquete,
                     inspeccionar_paquete, marcar_periodos, metadata, observado, serie)
 
-VERSION_APP = "v0.9.1 beta"  # versión de la aplicación; el esquema de datos y la fecha vienen del paquete
+VERSION_APP = "v0.11.2 beta"  # versión de la aplicación; el esquema de datos y la fecha vienen del paquete
 REPO = "https://github.com/edarji/pml-explorer-web/blob/main"
 COBERTURA_ESCASA = 80  # % de horas con dato bajo el cual se advierte explícitamente
 SITIO_MERCADOS = "https://edarji.net/mercados/"
@@ -183,6 +184,7 @@ ESTILOS = """<style>
 .st-key-pestanas div[role=radiogroup]{border-bottom-color:#C9CBD0}
 .st-key-pestanas div[role=radiogroup] label p{color:#5A5D63}
 .st-key-pestanas label[data-selected=true]{box-shadow:inset 0 -3px 0 #E09A00}
+.st-key-detalle_pnd .st-key-pestanas label[data-selected=true]{box-shadow:inset 0 -3px 0 #0A84FF}  /* v0.9.2: PND en azul */
 .st-key-pestanas label[data-selected=true] p{color:#1C1C1E}
 .st-key-rangos button{border-color:#C9CBD0;background:#F7F7F8;color:#1C1C1E}
 .st-key-rangos button[kind=primary]{background:#FFB000;border-color:#FFB000;color:#000}
@@ -347,7 +349,7 @@ button[kind=primary],button[kind=primary] p{color:#000}
   top:calc(var(--alto-st) + var(--alto-barra) + var(--aire));align-self:flex-start;
   max-height:calc(100dvh - var(--alto-st) - var(--alto-barra) - var(--aire) - .6rem);overflow-y:auto;
   overscroll-behavior:contain;scrollbar-width:thin}
-.st-key-shell [data-testid=stColumn]:not(:has(.st-key-atril)){flex:1 1 0 !important;width:auto !important;min-width:0}
+.st-key-shell [data-testid=stColumn]:not(:has(.st-key-atril)):not(:has(.st-key-demanda)){flex:1 1 0 !important;width:auto !important;min-width:0}
 .st-key-atril{padding:.65rem .6rem .5rem;gap:.8rem}
 .st-key-atril .atril-et,.st-key-atril .lista-et{padding-bottom:.35rem}
 .atril-et{font-weight:700;font-size:.95rem;line-height:1.25}
@@ -377,7 +379,7 @@ button[kind=primary],button[kind=primary] p{color:#000}
 [data-testid=stSelectboxVirtualDropdown] [role=listbox] > [role=presentation] > [role=presentation]{width:100% !important}
 @media (max-width:1024px){
 .st-key-shell > div > [data-testid=stHorizontalBlock],.st-key-shell > [data-testid=stHorizontalBlock]{flex-direction:column-reverse;gap:1rem}
-.st-key-shell [data-testid=stColumn],.st-key-shell [data-testid=stColumn]:not(:has(.st-key-atril)){width:100% !important;flex:1 1 100% !important}
+.st-key-shell [data-testid=stColumn],.st-key-shell [data-testid=stColumn]:not(:has(.st-key-atril)):not(:has(.st-key-demanda)){width:100% !important;flex:1 1 100% !important}
 .st-key-shell [data-testid=stColumn]:has(.st-key-atril){flex:1 1 100% !important;width:100% !important;position:static;
   max-height:none;overflow:visible}
 .st-key-atril{padding:.8rem .9rem .6rem}
@@ -473,14 +475,183 @@ button[kind=primary],button[kind=primary] p{color:#000}
 .st-key-granularidad button:focus-visible{outline:2px solid #FFB000;outline-offset:1px}
 @media (max-width:640px){.st-key-granularidad button{min-height:36px;padding:0 .7rem}}
 .st-key-controles [data-testid=stCheckbox] label p{font-size:.85rem;font-weight:600}
+/* v0.10.0 · Operación · Demanda (Issue #32): panel derecho con la última lectura de la Gráfica de Demanda del CENACE
+   que publica el Mac mini (rama datos-demanda). En escritorio ancho (≥ 1360 px) es la tercera columna, angosta y fija al
+   desplazarse como el rail; el centro conserva ≥ 850 px. Por debajo de 1360 px no hay tres columnas: el panel pasa al
+   final, debajo del contenido principal (sin tapar la gráfica), y la barra muestra el botón «Demanda» que lleva a él. */
+:root{--ancho-demanda:clamp(228px,17vw,264px)}
+.st-key-shell [data-testid=stColumn]:has(.st-key-demanda){flex:0 0 var(--ancho-demanda) !important;
+  width:var(--ancho-demanda) !important;min-width:0;position:sticky;
+  top:calc(var(--alto-st) + var(--alto-barra) + var(--aire));align-self:flex-start;
+  max-height:calc(100dvh - var(--alto-st) - var(--alto-barra) - var(--aire) - .6rem);overflow-y:auto;
+  overscroll-behavior:contain;scrollbar-width:thin}
+.st-key-demanda{background:#F7F7F8;border:1px solid #D5D7DB;border-radius:.8rem;padding:.65rem .7rem .55rem;gap:.55rem}
+.dem-et{display:flex;flex-direction:column;gap:.05rem;line-height:1.25}
+.dem-et b{font-size:.95rem}.dem-et span{font-size:.72rem;color:#5A5D63}
+.dem-et .marca{display:inline-block;width:.55rem;height:.55rem;border-radius:2px;background:#1C1C1E;margin-right:.35rem}
+.st-key-demanda [data-testid=stMarkdownContainer]{margin-bottom:0}
+.st-key-demanda [data-testid=stWidgetLabel] p{font-size:.78rem}
+.st-key-demanda [data-testid=stSelectbox] [data-baseweb=select] > div{min-height:2.1rem;font-size:.8rem}
+.dem-cifra{display:flex;flex-direction:column;gap:.05rem;padding:.45rem .55rem;background:#FFFFFF;border:1px solid #DADCE0;
+  border-radius:.55rem}
+.dem-cifra .et{font-size:.72rem;color:#5A5D63;line-height:1.3}
+.dem-cifra .v{font-size:1.3rem;font-weight:700;color:#111720;font-variant-numeric:tabular-nums;line-height:1.25}
+.dem-cifra .v small{font-size:.75rem;font-weight:600;color:#5A5D63;margin-left:.2rem}
+.dem-cifra .nota{font-size:.72rem;color:#3A3D42;font-variant-numeric:tabular-nums;line-height:1.35}
+.dem-filas{display:flex;flex-direction:column;gap:.2rem;font-size:.76rem;font-variant-numeric:tabular-nums}
+.dem-filas div{display:flex;justify-content:space-between;gap:.5rem;border-bottom:1px solid #E3E5E9;padding-bottom:.2rem}
+.dem-filas div span:first-child{color:#5A5D63;white-space:nowrap}.dem-filas div span:last-child{text-align:right;color:#1C1C1E}
+.dem-ley{display:flex;gap:.8rem;font-size:.72rem;color:#3A3D42;align-items:center}
+.dem-ley i{display:inline-block;width:1rem;height:0;border-top:2px solid #1C1C1E;margin-right:.3rem;vertical-align:middle}
+.dem-ley i.pron{border-top:2px dashed #7A7F87}
+.dem-aviso{font-size:.74rem;line-height:1.35;padding:.35rem .5rem;border-radius:.45rem;background:#FFF4D6;color:#3A2E00}
+.dem-pie{font-size:.7rem;line-height:1.4;color:#5A5D63}
+.dem-pie a{color:#0A5FC2}
+#demanda-sen{scroll-margin-top:calc(var(--alto-st) + var(--alto-barra) + 1.1rem)}
+.chip-demanda{display:none;align-items:center;min-height:2rem;padding:.15rem .8rem;border-radius:999px;
+  background:#F7F7F8;border:1px solid #C9CBD0;color:#1C1C1E !important;font-weight:600;font-size:.85rem;
+  text-decoration:none !important;white-space:nowrap}
+.chips{display:flex;gap:.4rem;justify-content:flex-end}
+@media (max-width:1359px){
+.st-key-shell > div > [data-testid=stHorizontalBlock],.st-key-shell > [data-testid=stHorizontalBlock]{flex-wrap:wrap}
+.st-key-shell [data-testid=stColumn]:has(.st-key-demanda){order:3;flex:1 1 100% !important;
+  width:calc(100% - var(--ancho-rail) - 1.1rem) !important;margin-left:calc(var(--ancho-rail) + 1.1rem);
+  position:static;max-height:none;overflow:visible}
+.st-key-demanda{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));align-items:start}
+.chip-demanda{display:inline-flex}
+}
+@media (max-width:1024px){
+.st-key-shell > div > [data-testid=stHorizontalBlock],.st-key-shell > [data-testid=stHorizontalBlock]{flex-direction:column}
+.st-key-shell [data-testid=stColumn]:not(:has(.st-key-atril)):not(:has(.st-key-demanda)){order:1}
+.st-key-shell [data-testid=stColumn]:has(.st-key-atril){order:2}
+.st-key-shell [data-testid=stColumn]:has(.st-key-demanda){order:3;width:100% !important;margin-left:0}
+}
+@media (max-width:640px){
+.chip-demanda{padding:.15rem .6rem;font-size:.8rem}
+.st-key-demanda{display:flex}
+}
+/* v0.11.0 · Dark Trading sobre la app vigente (Issue #49, seguimiento #19; referencia cromática PR #20). Estas reglas van
+   al final y sustituyen los colores claros de «Graphite híbrido» (v0.8.0–v0.10.0); la estructura no cambia.
+   Paleta: fondo #000000, bandejas #111113, tarjetas #1C1C1E, bordes #2C2C2E, texto #F2F2F7 y secundario #A1A1A6;
+   ámbar PML #FFB000, azul PND #0A84FF; rojo #FF453A / verde #30D158 solo para cambios.
+   Contraste de texto normal: #F2F2F7 sobre #000 19:1; #A1A1A6 sobre #111113 7.3:1 y sobre #1C1C1E 6.6:1. */
+[data-testid=stHeader],.st-key-barra{background:#000000}
+.st-key-barra{border-bottom-color:#2C2C2E;box-shadow:0 6px 12px -8px rgba(0,0,0,.9)}
+.st-key-pestanas div[role=radiogroup]{border-bottom-color:#2C2C2E}
+.st-key-pestanas div[role=radiogroup] label p{color:#A1A1A6}
+.st-key-pestanas label[data-selected=true]{box-shadow:inset 0 -3px 0 #FFB000}
+.st-key-detalle_pnd .st-key-pestanas label[data-selected=true]{box-shadow:inset 0 -3px 0 #0A84FF}
+.st-key-pestanas label[data-selected=true] p{color:#F2F2F7}
+.st-key-rangos button{border-color:#3A3A3C;background:#1C1C1E;color:#F2F2F7}
+.st-key-rangos button[kind=primary]{background:#FFB000;border-color:#FFB000;color:#000}
+.precio .valor,.solista .nombre,.kpi .v,.dem-cifra .v{color:#F2F2F7}
+.precio .unidad,.precio .fecha,.linea-meta,.seccion-et span:last-child,.kpi .et,.kpi .nota,.mini-et,.lista-et,
+.solista .et,.solista .nombre .vs,.solista .detalle,.banda-et span,.estado-barra,.tk-et,.drill-et span,.yoy .et,.yoy .nota,
+.bebop-leyenda,.dem-et span,.dem-cifra .et,.dem-cifra .v small,.dem-pie,.dem-filas div span:first-child{color:#A1A1A6}
+.precio .cambio.sube{background:#30D158;color:#000}.precio .cambio.baja{background:#FF453A;color:#000}
+.precio .cambio.igual{background:#3A3A3C;color:#F2F2F7}
+.sube{color:#30D158}.baja{color:#FF453A}.igual{color:#A1A1A6}
+/* Bandejas (#111113) y tarjetas (#1C1C1E) lisas, con borde fino; sin sombras claras. */
+.st-key-seccion_pml,.st-key-seccion_pnd,.st-key-atril,.st-key-demanda{background:#111113;border-color:#2C2C2E}
+.st-key-detalle_pml,.st-key-detalle_pnd{background:#111113;border-color:#2C2C2E;border-top-color:#FFB000;box-shadow:none}
+.st-key-detalle_pnd{border-top-color:#0A84FF}
+.st-key-tarjeta,.st-key-tarjeta_curvas{background:#111113;border-color:#2C2C2E;color:#F2F2F7;box-shadow:none}
+.kpi,.dem-cifra{background:#1C1C1E;border-color:#2C2C2E}
+.st-key-ficha{border-top-color:#2C2C2E}
+.st-key-ficha [data-testid=stMetricLabel] p,.fila span:first-child,.rango .et,.rango .ext span{color:#A1A1A6 !important}
+.st-key-ficha [data-testid=stMetricValue],.st-key-ficha [data-testid=stMetricValue] p,.fila span:last-child{color:#F2F2F7 !important}
+.fila{border-top-color:#1C1C1E}
+.rango .barra{background:#3A3A3C}
+.rango .barra span{background:#FFB000}
+@media (max-width:640px){.st-key-ficha{border-top-color:#2C2C2E}}
+#vg-tooltip-element{background:#1C1C1E;color:#F2F2F7;border-color:#3A3A3C;box-shadow:0 4px 14px rgba(0,0,0,.7)}
+#vg-tooltip-element td.key{color:#A1A1A6}
+/* Listas de nodos y zonas, ENSEMBLE y «Volver»: botones grafito; el elegido con filo ámbar (PML) o azul (PND). */
+[class*=st-key-rk_] button,[class*=st-key-wl_] button,.st-key-volver button{background:#1C1C1E;border-color:#2C2C2E;color:#F2F2F7}
+[class*=st-key-rk_] button:hover,[class*=st-key-wl_pml] button:hover{border-color:#FFB000;background:#2A2416}
+[class*=st-key-rk_pnd] button:hover,[class*=st-key-wl_pnd] button:hover{border-color:#0A84FF;background:#0F2036}
+[class*=st-key-rk_] button[kind=primary],[class*=st-key-wl_pml] button[kind=primary]{background:#2A2416;border-color:#FFB000;color:#F2F2F7}
+[class*=st-key-rk_pnd] button[kind=primary],[class*=st-key-wl_pnd] button[kind=primary]{background:#0F2036;border-color:#0A84FF;color:#F2F2F7}
+[class*=st-key-rk_] button[kind=primary] p,[class*=st-key-wl_] button[kind=primary] p{color:#F2F2F7}
+[class*=st-key-wl_] button p strong{color:#A1A1A6}
+[class*=st-key-wl_] button[kind=primary] p strong{color:#F2F2F7}
+/* Grupos segmentados (PML/PND del rail, granularidad): el activo en claro sobre negro; los no admitidos atenuados. */
+.st-key-rail_modo button[aria-checked=true]{background:#F2F2F7 !important;border-color:#F2F2F7 !important}
+.st-key-rail_modo button[aria-checked=true] p{color:#000000 !important}
+.st-key-nodo_tension button[aria-checked=true]{background:#FFB000 !important;border-color:#FFB000 !important}
+.st-key-nodo_tension button[aria-checked=true] p{color:#000000 !important}
+.st-key-granularidad{border-color:#3A3A3C;background:#1C1C1E}
+.st-key-granularidad button{color:#F2F2F7}
+.st-key-granularidad button[kind=primary],.st-key-granularidad button[kind=primary]:hover{background:#F2F2F7;color:#000}
+.st-key-granularidad button[kind=primary] p{color:#000}
+.st-key-granularidad button:disabled,.st-key-granularidad button:disabled p{color:#6E6E73}
+.st-key-controles [data-testid=stPopover] button{border-color:#3A3A3C;background:#1C1C1E}
+.estado-barra .activo{color:#F2F2F7}
+.chip-demanda{background:#1C1C1E;border-color:#3A3A3C;color:#F2F2F7 !important}
+/* Ticker PND: fichas grafito; ▲ rojo y ▼ verde como en el resto de la app. */
+.st-key-ticker{border-top-color:#2C2C2E}
+.tk-et b{color:#F2F2F7}
+[class*=st-key-tka_] button,[class*=st-key-tkb_] button{border-color:#2C2C2E;background:#1C1C1E}
+[class*=st-key-tka_] button p em,[class*=st-key-tkb_] button p em{color:#D1D1D6}
+[class*=st-key-tka_] button p strong,[class*=st-key-tkb_] button p strong{color:#F2F2F7}
+[class*=st-key-tka_] button code,[class*=st-key-tkb_] button code{color:#A1A1A6}
+[class*=st-key-tka_sube_] button code,[class*=st-key-tkb_sube_] button code{color:#FF6961}
+[class*=st-key-tka_baja_] button code,[class*=st-key-tkb_baja_] button code{color:#30D158}
+/* Drill-down PND: bandeja con tinte azul oscuro. */
+.st-key-drill_pnd{background:#0B1626;border-color:#1D3A5F}
+/* YoY: misma franja en grafito; rojo ▲ / verde ▼. */
+.yoy{background:#1C1C1E;border-color:#2C2C2E;border-left-color:#8E8E93}
+.yoy b{color:#F2F2F7}
+.yoy .cambio{color:#D1D1D6}
+.yoy .cambio.sube{color:#FF6961}.yoy .cambio.baja{color:#30D158}
+/* Demanda: serie real en blanco y pronóstico gris punteado, igual que la gráfica. */
+.dem-et .marca{background:#F2F2F7}
+.dem-cifra .nota,.dem-ley{color:#D1D1D6}
+.dem-filas div{border-bottom-color:#2C2C2E}
+.dem-filas div span:last-child{color:#F2F2F7}
+.dem-ley i{border-top-color:#F2F2F7}
+.dem-ley i.pron{border-top-color:#8E8E93}
+.dem-aviso{background:#2A2416;color:#FFD580}
+.dem-pie a{color:#4DA3FF}
+/* Foco de teclado visible sobre negro en botones, selectores y enlaces. */
+.block-container button:focus-visible,.block-container a:focus-visible,[data-baseweb=select]:focus-within{outline:2px solid #FFB000;outline-offset:2px}
+/* v0.11.1 · Franja superior «central y orquesta» (arte aprobado por Lalo, Issue #19): central nuclear y la orquesta
+   en los ventanales, a escala pequeña. Móvil (≤ 640 px): franja propia arriba, que se desvanece hacia el negro. */
+.franja{position:relative;height:clamp(120px,16vw,220px);margin:0 0 .4rem;overflow:hidden;border-radius:.5rem;
+  background:#0B0B0C}
+.franja img{width:100%;height:100%;object-fit:cover;object-position:50% 62%;display:block}
+.franja::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(0deg,#000 0%,rgba(0,0,0,0) 38%)}
+@media (max-width:640px){.franja{height:132px;border-radius:.35rem}.franja img{object-position:50% 55%}}
+/* v0.11.2 · Cabecera hasta la línea del ticker (Lalo, Issue #19): en > 640 px la toma es una capa a todo el ancho
+   detrás del contenedor principal, desde arriba hasta el borde superior del ticker (--alto-cabecera, medido por
+   CABECERA_JS). La franja queda
+   como hueco transparente; marca y controles van sobre la imagen con una sombra para leerse. La barra es transparente
+   en reposo y vuelve a negro opaco en cuanto se pega al desplazarse (data-barra-pegada en el documento, también por script). */
+@media (min-width:641px){
+.block-container{position:relative;z-index:0}
+.block-container::before{content:"";position:absolute;z-index:-1;top:0;left:calc(50% - 50vw);width:100vw;
+  height:var(--alto-cabecera,460px);pointer-events:none;background:
+  linear-gradient(180deg,rgba(0,0,0,0) 0,rgba(0,0,0,0) calc(100% - 15rem),rgba(0,0,0,.62) calc(100% - 8.5rem),
+    rgba(0,0,0,.8) 100%),
+  linear-gradient(90deg,rgba(0,0,0,.55) 0,rgba(0,0,0,0) 38%),
+  url("app/static/central-orquesta-1600.webp") 50% 70%/max(100%,calc(var(--alto-cabecera,460px)*3)) auto no-repeat #000}
+[data-testid=stMain]{overflow-x:clip}
+.franja{height:clamp(110px,13vw,200px);background:transparent;margin:0}
+.franja img,.franja::after{display:none}
+html:not([data-barra-pegada]) [data-testid=stHeader]{background:transparent}
+html:not([data-barra-pegada]) .st-key-barra{background:transparent;box-shadow:none}
+.st-key-barra .st-key-marca h1,.st-key-barra .st-key-marca [data-testid=stCaptionContainer]{
+  text-shadow:0 1px 3px rgba(0,0,0,.9)}
+}
 </style>"""
 ASSETS = Path(__file__).resolve().parent / "assets"
 NARANJA = "#FFB000"  # v0.6.3: ámbar del logo sax (nombre conservado: es la serie principal en las tres vistas)
 AZUL = "#0A84FF"
 GRIS = "#8E8E93"
-FONDO = "#FFFFFF"  # contorno del punto resaltado, para que se separe de la línea (v0.8.1: fondo de la tarjeta clara)
-EJE = "#C9CBD0"     # marcas del eje X
-REJILLA = "#E3E5E9"  # rejilla horizontal, tenue sobre la tarjeta clara (v0.8.1: ya no hay panel grafito)
+FONDO = "#111113"  # contorno del punto resaltado, para que se separe de la línea (v0.11.0: fondo de la bandeja negra)
+EJE = "#3A3A3C"     # marcas del eje X (v0.11.0: sobre negro)
+REJILLA = "#26262A"  # rejilla horizontal, tenue sobre la bandeja #111113 (v0.11.0)
 CERO = "#8E8E93"     # v0.6.4: línea de referencia en cero (spread, pérdidas y congestión)
 # Fechas de los ejes en español (Vega-Lite usa inglés por defecto: «Thu 29», «November»).
 LOCALE_ES = {"time": {
@@ -496,18 +667,28 @@ ETIQUETAS_RANGO = {"Último día": "1D", "Últimos 7 días": "7D", "Mes en curso
 ALTO_SOLO = 270        # px de la gráfica principal del solista (v0.8.2: compacta; v0.8.0: 380)
 ALTO_DISTRIBUCION = 150  # px de las gráficas compactas de ENSEMBLE
 ALTO_CONGESTION = 130  # px con título y eje (≈ 90 px de barras) bajo la gráfica del solista (v0.8.0: 150)
-GRIS_YOY = "#7A7F87"   # v0.8.9 · curva del año anterior (gris punteado, contraste ≈4.2:1 sobre la tarjeta clara)
+GRIS_YOY = "#8E8E93"   # v0.8.9 · curva del año anterior (gris punteado; v0.11.0: ≈5.6:1 sobre la bandeja negra)
 MEDIO_PERIODO = {"horaria": pd.Timedelta(minutes=30), "diaria": pd.Timedelta(hours=12),
                  "mensual": pd.Timedelta(days=15)}  # medio periodo: margen del eje de tiempo y ancho de las barras
 EJE_Y_ANCHO = 52       # px fijos del eje Y derecho: la línea y las barras comparten el mismo ancho de trazo
-TEXTO_GRAFITO, TEXTO_GRAFITO_2 = "#F2F2F7", "#A7AEB8"  # texto de las gráficas sobre el panel grafito
-TEXTO_CLARO, TEXTO_CLARO_2 = "#1C1C1E", "#5A5D63"      # texto de las gráficas sobre tarjetas claras
-# v0.8.1 · Degradado bajo la línea del solista: ámbar para PML, azul para PND. Sobre claro, más tenue que en grafito.
+TEXTO_GRAFITO, TEXTO_GRAFITO_2 = "#F2F2F7", "#A1A1A6"  # texto de las gráficas sobre negro y grafito (v0.11.0)
+TEXTO_CLARO, TEXTO_CLARO_2 = "#1C1C1E", "#5A5D63"      # texto sobre fondo claro (sin uso desde v0.11.0)
+# v0.8.1 · Degradado bajo la línea del solista: ámbar para PML, azul para PND (v0.11.0: sobre negro).
 DEGRADADOS = {c: alt.Gradient(gradient="linear", x1=1, x2=1, y1=0, y2=1, stops=[
     alt.GradientStop(color=f"rgba({rgb},0.26)", offset=0), alt.GradientStop(color=f"rgba({rgb},0)", offset=1)])
     for c, rgb in (("#FFB000", "255,176,0"), ("#0A84FF", "10,132,255"))}
-GRAFITO = "#3A4250"    # v0.8.1 · congestión positiva en PND: la línea ya es azul y las barras no deben confundirse
+GRAFITO = "#E5E5EA"    # v0.8.1 · congestión positiva en PND: la línea ya es azul y las barras no deben confundirse
+                       # (v0.11.0: sobre negro pasa a claro; el #3A4250 no se veía y un gris se confundía con < 0)
 RANKING_N = 5          # filas de «Más caros» y «Más baratos»
+
+
+def franja():
+    """v0.11.1 · Franja superior con la toma «central y orquesta» (decorativa). Las imágenes se sirven desde `static/`
+    (`enableStaticServing`), no en base64: no viajan en cada rerun."""
+    st.html('<div class="franja" aria-hidden="true"><img alt="" decoding="async" '
+            'src="app/static/central-orquesta-1600.webp" '
+            'srcset="app/static/central-orquesta-800.webp 800w, app/static/central-orquesta-1600.webp 1600w" '
+            'sizes="(max-width: 640px) 100vw, min(100vw, 1640px)" width="1600" height="533"></div>')
 
 
 def logo():
@@ -612,8 +793,8 @@ def campos_recuadro(df, resolucion, nodo):
     return df
 
 
-def configurar(grafica_, oscuro=False):
-    """Estilo común de las gráficas: fechas en español y texto legible. v0.8.1: todas van sobre tarjetas claras."""
+def configurar(grafica_, oscuro=True):
+    """Estilo común de las gráficas: fechas en español y texto legible. v0.11.0: todas van sobre negro o grafito."""
     texto, secundario = (TEXTO_GRAFITO, TEXTO_GRAFITO_2) if oscuro else (TEXTO_CLARO, TEXTO_CLARO_2)
     return (grafica_.configure_view(stroke=None).configure(locale=LOCALE_ES)
             .configure_axis(labelColor=secundario, titleColor=secundario)
@@ -694,7 +875,7 @@ def barras_congestion(df, resolucion, etiqueta, dominio, positivo=AZUL):
     st.altair_chart(configurar((barras + cero).properties(
         background="transparent", height=ALTO_CONGESTION,
         title="Congestión del mismo periodo (MXN/MWh) · "
-              + ("azul" if positivo == AZUL else "grafito") + " > 0, gris < 0")), width="stretch")
+              + ("azul" if positivo == AZUL else "claro") + " > 0, gris < 0")), width="stretch")
 
 
 def grafica(df, y, titulo_y, resolucion, color=None, nodo="", cero=False, titulo_serie=None, congestion=None,
@@ -1007,6 +1188,12 @@ def descartar_avisos():
     st.session_state["enlace_avisos"] = ([], [])
 
 
+def estado_enlace(vista):
+    """Lo que va al enlace: parámetros, opcionales, la vista PML elegida y (v0.9.2) la vista PND."""
+    return ({clave: st.session_state.get(clave) for clave in PARAMETROS + OPCIONALES}
+            | {"vista": vista, "vista_pnd": st.session_state.get("vista_pnd")})
+
+
 def actualizar_url(vista):
     """v0.5.1 · Refleja los filtros actuales en la URL. Se llama después del panel, antes de los avisos de la vista.
 
@@ -1014,8 +1201,7 @@ def actualizar_url(vista):
     Si el enlace recibido tenía problemas, la vista se detiene aquí sin cifras (y sin tocar la URL original)
     hasta que el usuario cambie un filtro o pulse «Continuar».
     """
-    enlace = construir_enlace({clave: st.session_state.get(clave) for clave in PARAMETROS + OPCIONALES}
-                              | {"vista": vista})
+    enlace = construir_enlace(estado_enlace(vista))
     problemas, faltantes = st.session_state.get("enlace_avisos", ([], []))
     if problemas or faltantes:
         if enlace != st.session_state.setdefault("enlace_inicial", enlace):
@@ -1611,11 +1797,18 @@ def selector_zona(zonas, al_cambiar=None):
 # v0.9.0 · Chaly's Bebop 🎷 (Issue #42): año calendario de un NodoP contra su propia historia. Colores: Y en el ámbar
 # de la app, Y−1 azul apagado y Y−2 gris, tenues; banda Mín–Máx en gris azulado claro. Fuera de banda: una franja
 # angosta bajo la gráfica (rojo arriba, verde abajo, como el ticker), no un punto sobre cada día de la línea.
-BANDA_BEBOP = "#C9D4E1"
+# v0.11.0 · Sobre negro: banda gris azulado oscura, Y−1 azul apagado y Y−2 gris medio; rojo/verde de Apple en oscuro.
+BANDA_BEBOP = "#2A3340"
 Y1_BEBOP = "#7C97B8"
-Y2_BEBOP = "#A0A6AE"
-ARRIBA_BEBOP, ABAJO_BEBOP = "#B3261E", "#1B7F3B"
+Y2_BEBOP = "#6E737B"
+ARRIBA_BEBOP, ABAJO_BEBOP = "#FF453A", "#30D158"
 ALTO_BEBOP = 320
+
+
+# v0.9.2 · Chaly's Bebop PND (Issue #46): Y en azul PND (nunca el ámbar PML); Y−1 y Y−2 en grises para no confundirse
+# con el azul, banda gris neutra.
+PALETA_BEBOP_PML = {"y": NARANJA, "y_1": Y1_BEBOP, "y_2": Y2_BEBOP, "banda": BANDA_BEBOP}
+PALETA_BEBOP_PND = {"y": AZUL, "y_1": "#A1A1A6", "y_2": "#636366", "banda": "#2C2C2E"}
 
 
 @st.cache_data(max_entries=32, show_spinner=False)
@@ -1623,11 +1816,17 @@ def consultar_acumulados(nodo, inicio, fin, data_dir, version):
     return acumulados_diarios(nodo, inicio, fin, data_dir)
 
 
+@st.cache_data(max_entries=32, show_spinner=False)
+def consultar_acumulados_pnd(zona, inicio, fin, pnd_dir, version):
+    """Una lectura por (zona, año, huella del paquete): los reruns y el cambio de pestaña la reutilizan."""
+    return pnd_zonas.acumulados_diarios_pnd(zona, inicio, fin, pnd_dir)
+
+
 def texto_precio(valor):
     return "—" if pd.isna(valor) else f"{valor:,.2f}"
 
 
-def grafica_bebop(t, anio):
+def grafica_bebop(t, anio, paleta=PALETA_BEBOP_PML):
     """Banda Mín–Máx (n ≥ 2), Y−2 y Y−1 tenues, Y fuerte; recuadro por fecha de calendario con todos los valores."""
     t = t.copy()
     t["fecha_txt"] = t["eje"].dt.day.astype(str) + " " + t["eje"].dt.month.map(
@@ -1646,11 +1845,11 @@ def grafica_bebop(t, anio):
     capas = []
     banda = t.assign(tramo=estacional.tramos(t, "banda_min")).dropna(subset=["banda_min"])
     if len(banda):
-        capas.append(alt.Chart(banda).mark_area(color=BANDA_BEBOP, opacity=.75).encode(
+        capas.append(alt.Chart(banda).mark_area(color=paleta["banda"], opacity=.75).encode(
             x=eje_x, y=alt.Y("banda_min:Q", title=None, scale=alt.Scale(zero=False), axis=eje_y),
             y2="banda_max:Q", detail="tramo:N"))
-    for columna, color, ancho, opacidad in (("y_2", Y2_BEBOP, 1.3, .85), ("y_1", Y1_BEBOP, 1.4, .9),
-                                            ("y", NARANJA, 2.75, 1)):
+    for columna, ancho, opacidad in (("y_2", 1.3, .85), ("y_1", 1.4, .9), ("y", 2.75, 1)):
+        color = paleta[columna]
         serie = t.assign(tramo=estacional.tramos(t, columna)).dropna(subset=[columna])
         if len(serie):
             capas.append(alt.Chart(serie).mark_line(color=color, strokeWidth=ancho, opacity=opacidad).encode(
@@ -1666,9 +1865,9 @@ def grafica_bebop(t, anio):
                 alt.Tooltip("banda_max_txt:N", title="Máximo de la banda"),
                 alt.Tooltip("n_txt:N", title="Años en la banda"), alt.Tooltip("fuera_txt:N", title=f"{anio} fuera de banda")]
     cerca = alt.selection_point(on="pointerover", nearest=True, fields=["eje"], empty=False, clear="pointerout")
-    capas.append(alt.Chart(t).mark_rule(color=TEXTO_CLARO_2, strokeWidth=1).encode(
+    capas.append(alt.Chart(t).mark_rule(color=TEXTO_GRAFITO_2, strokeWidth=1).encode(
         x=eje_x, opacity=alt.condition(cerca, alt.value(.5), alt.value(0)), tooltip=recuadro).add_params(cerca))
-    capas.append(alt.Chart(t.dropna(subset=["y"])).mark_point(size=60, filled=True, color=NARANJA, stroke=FONDO,
+    capas.append(alt.Chart(t.dropna(subset=["y"])).mark_point(size=60, filled=True, color=paleta["y"], stroke=FONDO,
                                                               strokeWidth=1.5).encode(
         x=eje_x, y=alt.Y("y:Q", title=None, scale=alt.Scale(zero=False), axis=eje_y),
         opacity=alt.condition(cerca, alt.value(1), alt.value(0))))
@@ -1696,16 +1895,16 @@ def grafica_bebop(t, anio):
                    "anteriores en esa fecha; verde abajo si quedó bajo el mínimo.")
 
 
-def leyenda_bebop(anio, referencia, n_max, t):
+def leyenda_bebop(anio, referencia, n_max, t, paleta=PALETA_BEBOP_PML):
     muestra = lambda color, alto, texto: (f'<span><i style="background:{color};height:{alto}px"></i>{texto}</span>')
     ventana = f"{anio - estacional.VENTANA}–{anio - 1}"
     banda = (f"Banda Mín–Máx {ventana}: {n_max} de {estacional.VENTANA} años con dato ({', '.join(map(str, referencia))})"
              if n_max >= estacional.MIN_ANIOS_BANDA else
              f"Sin banda: {'un año' if n_max == 1 else 'ningún año'} de {ventana} con dato (hacen falta 2)")
-    st.markdown('<div class="bebop-leyenda">' + muestra(NARANJA, 3, f"<b>{anio}</b> (Y)")
-                + muestra(Y1_BEBOP, 2, f"{anio - 1}" + ("" if t["y_1"].notna().any() else " sin dato"))
-                + muestra(Y2_BEBOP, 2, f"{anio - 2}" + ("" if t["y_2"].notna().any() else " sin dato"))
-                + muestra(BANDA_BEBOP, 9, banda) + '</div>', unsafe_allow_html=True)
+    st.markdown('<div class="bebop-leyenda">' + muestra(paleta["y"], 3, f"<b>{anio}</b> (Y)")
+                + muestra(paleta["y_1"], 2, f"{anio - 1}" + ("" if t["y_1"].notna().any() else " sin dato"))
+                + muestra(paleta["y_2"], 2, f"{anio - 2}" + ("" if t["y_2"].notna().any() else " sin dato"))
+                + muestra(paleta["banda"], 9, banda) + '</div>', unsafe_allow_html=True)
 
 
 def vista_4(limites, nodos, fechas_nodo, version, panel):
@@ -1716,38 +1915,87 @@ def vista_4(limites, nodos, fechas_nodo, version, panel):
         primera, ultima = fechas_nodo.get(nodo, (None, None))
         if primera:
             st.caption(f"{nodo} tiene datos del {primera} al {ultima}.")
-    anios = estacional.anios_disponibles(pd.Timestamp(primera).date() if primera else None,
-                                         pd.Timestamp(ultima).date() if ultima else None)
-    if anios and st.session_state.get("anio") not in anios:
-        st.session_state["anio"] = anios[0]  # otro nodo sin ese año: el más reciente con dato
+    anios = anios_bebop(primera, ultima)
     actualizar_url(st.session_state["vista"])
     solista_pml(nodo)
     if not anios:
         st.warning(f"Sin observaciones para {nodo} en el paquete público. La ausencia de datos no equivale a precio "
                    "cero.")
         st.stop()
-    with st.container(key="bebop_anio", horizontal=True, vertical_alignment="center", gap="small"):
-        anio = st.radio("Año (Y)", anios, key="anio", horizontal=True, width="content",
-                        help="El año que se compara. La banda usa los 5 años anteriores (Y−5 a Y−1), nunca Y.")
-        st.caption("Año calendario completo: 1D, 7D, Mes, YTD y «Fechas» no cambian esta vista.")
+    anio = selector_anio(anios)
     inicio, fin = estacional.rango_consulta(anio, limites)
     try:
         acumulados = consultar_acumulados(nodo, inicio, fin, str(DATA_DIR), version)
     except (DatosNoDisponibles, duckdb.Error):
         st.error("No se puede consultar el paquete diario público. Es necesario revisar sus particiones y esquema.")
         st.stop()
+    cuerpo_bebop(acumulados, anio, limites, elemento=nodo, precio="PML", paleta=PALETA_BEBOP_PML,
+                 fuente="MDA · SIN · CENACE", que="este nodo")
+
+
+def vista_4_pnd(panel):
+    """v0.9.2 · Chaly's Bebop PND (Issue #46): el año Y de una zona de carga sobre la banda Mín–Máx de sus 5 años
+    anteriores, con los promedios diarios del paquete PND (nunca datos PML ni otras zonas)."""
+    limites, fechas_zona, version = PND["limites"], PND["zonas"], PND["version"]
+    with panel:
+        zona = selector_zona(list(fechas_zona))
+        primera, ultima = fechas_zona.get(zona, (None, None))
+        if primera:
+            st.caption(f"{zona.title()} tiene datos del {primera} al {ultima}.")
+    anios = anios_bebop(primera, ultima)
+    actualizar_url(st.session_state.get("vista", VISTAS_URL["historico"]))
+    solista_pnd(zona)
+    if not anios:
+        st.warning(f"Sin observaciones para {zona.title()} en el paquete público de PND. La ausencia de datos no "
+                   "equivale a precio cero.")
+        st.stop()
+    anio = selector_anio(anios)
+    inicio, fin = estacional.rango_consulta(anio, limites)
+    try:
+        acumulados = consultar_acumulados_pnd(zona, inicio, fin, str(pnd_zonas.PND_DIR), version)
+    except (duckdb.Error, OSError):
+        st.error("No se puede consultar el paquete público de PND. Es necesario revisar sus archivos.")
+        st.stop()
+    cuerpo_bebop(acumulados, anio, limites, elemento=zona, precio="PND", paleta=PALETA_BEBOP_PND,
+                 fuente="Zona de carga · MDA · SIN · CENACE (SW-PEND)", que="esta zona de carga",
+                 sin_dato=[d for d in limites["dias_sin_dato"] if d.year in (anio, anio - 1, anio - 2)])
+
+
+def anios_bebop(primera, ultima):
+    """Años elegibles como Y (los que tienen dato) y, si el año guardado no está, el más reciente."""
+    anios = estacional.anios_disponibles(pd.Timestamp(primera).date() if primera else None,
+                                         pd.Timestamp(ultima).date() if ultima else None)
+    if anios and st.session_state.get("anio") not in anios:
+        st.session_state["anio"] = anios[0]  # otro nodo o zona sin ese año: el más reciente con dato
+    return anios
+
+
+def selector_anio(anios):
+    with st.container(key="bebop_anio", horizontal=True, vertical_alignment="center", gap="small"):
+        anio = st.radio("Año (Y)", anios, key="anio", horizontal=True, width="content",
+                        help="El año que se compara. La banda usa los 5 años anteriores (Y−5 a Y−1), nunca Y.")
+        st.caption("Año calendario completo: 1D, 7D, Mes, YTD y «Fechas» no cambian esta vista.")
+    return anio
+
+
+def cuerpo_bebop(acumulados, anio, limites, elemento, precio, paleta, fuente, que, sin_dato=()):
+    """Encabezado, gráfica, ficha y CSV de Chaly's Bebop; igual para un nodo PML y para una zona PND."""
     t = estacional.tabla(acumulados, anio)
     r = estacional.resumen(t, acumulados, anio)
-    st.subheader(f"Chaly's Bebop · {nodo} · {anio}")
+    nombre_elemento = elemento.title() if precio == "PND" else elemento
+    st.subheader(f"Chaly's Bebop · {nombre_elemento} · {anio}")
     parcial = r["ultimo_dia"] and r["ultimo_dia"] < date(anio, 12, 31)
-    st.markdown(f"PML promedio diario (MXN/MWh) por fecha de calendario · MDA · SIN · CENACE | **{anio}:** "
+    st.markdown(f"{precio} promedio diario (MXN/MWh) por fecha de calendario · {fuente} | **{anio}:** "
                 f"{r['dias_y']} días con dato" + (f", año en curso hasta el {r['ultimo_dia']} (último día de "
                                                   f"operación publicado)" if parcial else ""))
+    if sin_dato:
+        st.caption(f"Sin dato disponible en la consulta verificada al servicio de CENACE: "
+                   f"{', '.join(map(str, sin_dato))}. Ese día es un hueco en su línea (no es cero ni se rellena).")
     with st.container(key="tarjeta"):
         izq, der = st.columns([3.2, 1], gap="large")
         with izq:
-            leyenda_bebop(anio, r["anios_referencia"], r["n_max"], t)
-            grafica_bebop(t, anio)
+            leyenda_bebop(anio, r["anios_referencia"], r["n_max"], t, paleta)
+            grafica_bebop(t, anio, paleta)
         with der, st.container(key="ficha"):
             st.metric("Días sobre la banda", f"{r['arriba']:,}",
                       help="Promedio diario por encima del máximo de los años anteriores en esa fecha. Solo cuenta "
@@ -1755,7 +2003,7 @@ def vista_4(limites, nodos, fechas_nodo, version, panel):
             st.metric("Días bajo la banda", f"{r['abajo']:,}",
                       help="Promedio diario por debajo del mínimo de los años anteriores en esa fecha.")
             st.metric("Años en la banda", f"{r['n_max']} de {estacional.VENTANA}",
-                      help="Años de Y−5 a Y−1 con dato publicado. El paquete público empieza el "
+                      help=f"Años de Y−5 a Y−1 con dato publicado. El paquete público {precio} empieza el "
                            f"{limites['desde']}: no hay años anteriores que sumar.")
             cambio = (None if r["promedio_y"] is None else round(r["promedio_y"] - r["promedio_y_1"], 2))
             st.metric(f"Promedio {anio} vs {anio - 1}", mxn(r["promedio_y"]),
@@ -1769,20 +2017,21 @@ def vista_4(limites, nodos, fechas_nodo, version, panel):
                    "los años con dato ese día (su número aparece en el recuadro); no se inventan años anteriores al "
                    "paquete público.")
     st.caption("La banda son el mínimo y el máximo de los promedios diarios de los años anteriores en cada fecha "
-               "(no extremos horarios ni un intervalo de confianza). El 29 de febrero no se muestra: no tiene par en "
+               + ("de esta misma zona (promedios publicados por CENACE en SW-PEND; no se mezclan zonas ni nodos PML) "
+                  if precio == "PND" else "")
+               + "(no extremos horarios ni un intervalo de confianza). El 29 de febrero no se muestra: no tiene par en "
                "los años no bisiestos; las demás vistas lo conservan. Sin datos no hay línea: nada se interpola.")
-    tabla_csv = estacional.tabla_csv(t, anio)
+    tabla_csv = estacional.tabla_csv(t, anio, precio.lower())
     with st.container(key="descarga", horizontal=True, vertical_alignment="center", gap="small"):
-        nombre = f"pml_bebop_{re.sub(r'[^A-Za-z0-9.-]', '_', nodo)}_{anio}.csv"
+        nombre = f"{precio.lower()}_bebop_{re.sub(r'[^A-Za-z0-9.-]', '_', elemento)}_{anio}.csv"
         st.download_button("Descargar CSV", data=exportar.a_csv(tabla_csv), file_name=nombre, mime="text/csv",
                            on_click="ignore", icon=":material/download:", key="csv_estacional",
                            help="Una fila por fecha de calendario: Y, Y−1 y Y−2 con sus años, mínimo, máximo, número y "
                                 "años de la banda, y si Y quedó fuera.")
         with st.popover("Enlace de esta consulta"):
-            enlace = construir_enlace({clave: st.session_state.get(clave) for clave in PARAMETROS + OPCIONALES}
-                                      | {"vista": st.session_state["vista"]})
+            enlace = construir_enlace(estado_enlace(st.session_state.get("vista")))
             st.code(URL_APP + "?" + urlencode(enlace), language=None, wrap_lines=True)
-            st.caption("Abre esta misma vista con este nodo y este año.")
+            st.caption(f"Abre esta misma vista con {que} y este año.")
     st.caption(f"{nombre} · 365 filas (sin 29 de febrero) · precios en MXN/MWh · una celda vacía es «sin dato», "
                "nunca cero.")
 
@@ -1906,6 +2155,7 @@ def entrar_solo(modalidad, elemento):
         ajustar_fechas_modalidad()
     if modalidad == "pnd":
         estado["zona"] = elemento
+        estado["vista_pnd"] = VISTAS_PND["historico"]  # como PML: elegir desde el tablero abre el histórico
     else:
         estado["nodo"] = estado["nodo_a"] = elemento
         estado["vista"] = VISTAS_URL["historico"]
@@ -2183,12 +2433,12 @@ def distribucion(ranking, color, unidad):
     intervalos = alt.Bin(maxbins=30)
     grafica_ = alt.Chart(df).mark_bar(color=color, opacity=.9, cornerRadiusTopLeft=1, cornerRadiusTopRight=1).encode(
         x=alt.X("promedio:Q", bin=intervalos, title=None,
-                axis=alt.Axis(grid=False, domain=False, tickColor="#C9CBD0", format=",.0f", labelOverlap=True)),
+                axis=alt.Axis(grid=False, domain=False, tickColor=EJE, format=",.0f", labelOverlap=True)),
         y=alt.Y("count():Q", title=None,
-                axis=alt.Axis(orient="right", domain=False, ticks=False, gridColor="#DADCE0", tickCount=3)),
+                axis=alt.Axis(orient="right", domain=False, ticks=False, gridColor=REJILLA, tickCount=3)),
         tooltip=[alt.Tooltip("promedio:Q", bin=intervalos, title="Promedio del día (MXN/MWh)", format=",.2f"),
                  alt.Tooltip("count():Q", title=unidad)])
-    st.altair_chart(configurar(grafica_.properties(height=ALTO_DISTRIBUCION, background="transparent"), oscuro=False),
+    st.altair_chart(configurar(grafica_.properties(height=ALTO_DISTRIBUCION, background="transparent"), ),
                     width="stretch")
 
 
@@ -2258,12 +2508,12 @@ def distribucion_pnd(ranking, dia):
     # Sin cornerRadius: con x «binned» la versión de Vega-Lite de Streamlit dibuja las barras con ancho 0.
     grafica_ = alt.Chart(tabla).mark_bar(color=AZUL, cursor="pointer", binSpacing=1).encode(
         x=alt.X("bin_ini:Q", bin="binned", title=None,
-                axis=alt.Axis(grid=False, domain=False, tickColor="#C9CBD0", format=",.0f", labelOverlap=True)),
+                axis=alt.Axis(grid=False, domain=False, tickColor=EJE, format=",.0f", labelOverlap=True)),
         x2="bin_fin:Q",
-        y=alt.Y("n:Q", title=None, axis=alt.Axis(orient="right", domain=False, ticks=False, gridColor="#DADCE0",
+        y=alt.Y("n:Q", title=None, axis=alt.Axis(orient="right", domain=False, ticks=False, gridColor=REJILLA,
                                                  tickCount=3, tickMinStep=1)),
         opacity=opacidad,
-        stroke=alt.condition("datum.elegida", alt.value("#1C1C1E"), alt.value(None)) if elegido is not None
+        stroke=alt.condition("datum.elegida", alt.value("#F2F2F7"), alt.value(None)) if elegido is not None
         else alt.value(None),
         tooltip=[alt.Tooltip("rango:N", title="Promedio del día"), alt.Tooltip("n:Q", title="Zonas")],
     ).add_params(barra)
@@ -2409,6 +2659,126 @@ def vista_ensemble(limites, nodos, version, con_detalle=False):
             st.caption("PND por zona de carga no está en esta publicación; el tablero muestra solo PML.")
 
 
+# v0.10.0 · Operación · Demanda (Issue #32). Otra línea de tiempo: la operación del día en curso (Gráfica de Demanda
+# del CENACE, leída cada hora por el Mac mini), no el MDA del gráfico. La app solo lee los archivos publicados en la
+# rama datos-demanda, con caché de 10 min; nunca consulta al CENACE. Ver demanda.py y docs/metodologia.md.
+@st.cache_data(ttl=600, show_spinner=False)
+def cargar_demanda(url_base):
+    try:
+        metadata, tabla = dem.leer(*dem.descargar(url_base))
+    except (OSError, ValueError, KeyError, dem.DemandaInvalida) as error:  # URLError y timeout son OSError
+        return {"error": f"{type(error).__name__}: {error}"}
+    return {"error": None, "metadata": metadata, "tabla": dem.con_sen(tabla)}
+
+
+def mw(valor):
+    return "—" if valor is None or pd.isna(valor) else f"{valor:,.0f}"
+
+
+def signo(valor, formato):
+    """Diferencia con signo tipográfico: +120 / −242 (menos, no guion)."""
+    return f"{valor:+{formato}}".replace("-", "−")
+
+
+def grafica_demanda(df, gerencia):
+    datos = dem.serie(df, gerencia)
+    if datos.empty:
+        return
+    datos["intervalo"] = datos["hora"].map(dem.tramo)
+    # Como en las demás gráficas: la línea se corta en cada hora sin dato (nunca une huecos) y el punto aparece solo
+    # bajo el cursor, con su recuadro.
+    datos["tramo"] = datos.groupby("serie")["hora"].transform(lambda h: (h.diff().fillna(1) != 1).cumsum())
+    dominio = ["Real", "Pronóstico"]
+    x = alt.X("hora:Q", scale=alt.Scale(domain=[1, 24], nice=False), title=None,
+              axis=alt.Axis(values=[1, 6, 12, 18, 24], labelFontSize=10, grid=False, tickColor=EJE))
+    y = alt.Y("mw:Q", scale=alt.Scale(zero=False), title=None,
+              axis=alt.Axis(labelFontSize=10, tickCount=3, format="~s", gridColor=REJILLA, domain=False))
+    color = alt.Color("serie:N", scale=alt.Scale(domain=dominio, range=["#F2F2F7", GRIS_YOY]), legend=None)
+    recuadro = [alt.Tooltip("serie:N", title="Serie"), alt.Tooltip("hora:Q", title="Hora CENACE"),
+                alt.Tooltip("intervalo:N", title="Intervalo"), alt.Tooltip("mw:Q", title="MW", format=",.0f")]
+    linea = alt.Chart(datos).mark_line(strokeWidth=1.8).encode(
+        x=x, y=y, color=color, detail="tramo:N",
+        strokeDash=alt.StrokeDash("serie:N", scale=alt.Scale(domain=dominio, range=[[1, 0], [4, 3]]), legend=None))
+    cerca = alt.selection_point(on="pointerover", nearest=True, fields=["hora", "serie"], empty=False,
+                                clear="pointerout")
+    punto = (alt.Chart(datos).mark_point(size=45, filled=True)
+             .encode(x=x, y=y, color=color, opacity=alt.condition(cerca, alt.value(1), alt.value(0)), tooltip=recuadro)
+             .add_params(cerca))
+    st.altair_chart(configurar((linea + punto).properties(height=120, background="transparent")), width="stretch")
+
+
+def panel_demanda():
+    """Panel derecho: la última hora con demanda real de la gerencia elegida, su pronóstico y los máximos del día."""
+    with st.container(key="demanda"):
+        st.markdown('<div class="dem-et" id="demanda-sen"><b><span class="marca"></span>Operación · Demanda</b>'
+                    '<span>día en curso · Gráfica de Demanda del CENACE · MW</span></div>', unsafe_allow_html=True)
+        datos = cargar_demanda(dem.URL_BASE)
+        if datos["error"]:
+            st.markdown('<div class="dem-aviso">La demanda no está disponible en este momento. No se muestra ninguna '
+                        'cifra.</div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="dem-pie"><a href="{dem.FUENTE}" target="_blank" rel="noopener">Ver la gráfica '
+                        'oficial del CENACE</a></div>', unsafe_allow_html=True)
+            return
+        tabla, m = datos["tabla"], datos["metadata"]
+        presentes = [g for g in dem.OPCIONES if g in set(tabla["gerencia"])]
+        if st.session_state.get("dem_gerencia") not in presentes:
+            st.session_state["dem_gerencia"] = "SIN" if "SIN" in presentes else presentes[0]
+        gerencia = st.selectbox("Región", presentes, key="dem_gerencia", format_func=dem.NOMBRES.get,
+                                help="SIN no incluye Baja California ni Baja California Sur. SEN = SIN + BCA + BCS, "
+                                     "solo en las horas en que las tres tienen dato.")
+        r = dem.resumen(tabla, gerencia)
+        f = dem.frescura(m["ultima_lectura"], r["fecha"])
+        lectura = f"{f['lectura_cdmx']:%H:%M} del {f['lectura_cdmx']:%d/%m}"
+        if f["estado"] == "otro_dia":
+            st.markdown(f'<div class="dem-aviso">Todavía no hay lectura de hoy. Se muestra el {r["fecha"]:%d/%m/%Y} '
+                        f'(última lectura {lectura}, {dem.hace(f["minutos"])}).</div>', unsafe_allow_html=True)
+        elif f["estado"] == "atrasada":
+            st.markdown(f'<div class="dem-aviso">Lectura atrasada: la última es de las {lectura} '
+                        f'({dem.hace(f["minutos"])}).</div>', unsafe_allow_html=True)
+        if r["hora"] is None:
+            real = (f'<div class="dem-cifra"><span class="et">Demanda real</span><span class="v">—</span>'
+                    f'<span class="nota">Sin horas con dato todavía.</span></div>')
+        else:
+            if r["desvio_mw"] is None:
+                desvio = "Sin pronóstico para esa hora."
+            else:
+                pct = f" · {signo(r['desvio_pct'], '.1f')} %" if r["desvio_pct"] is not None else ""
+                desvio = f"Pronóstico {mw(r['pronostico'])} MW · desvío {signo(r['desvio_mw'], ',.0f')} MW{pct}"
+            real = (f'<div class="dem-cifra"><span class="et">Demanda real · hora {r["hora"]} '
+                    f'({dem.tramo(r["hora"])})</span><span class="v">{mw(r["demanda"])}<small>MW</small></span>'
+                    f'<span class="nota">{desvio}</span></div>')
+        st.markdown(real, unsafe_allow_html=True)
+        maximo = (f'{mw(r["max_real"])} MW · h{r["hora_max_real"]}' if r["max_real"] is not None else "—")
+        pron_max = (f'{mw(r["max_pronostico"])} MW · h{r["hora_max_pronostico"]}'
+                    if r["max_pronostico"] is not None else "—")
+        st.markdown('<div class="dem-filas">'
+                    f'<div><span>Máxima real</span><span>{maximo}</span></div>'
+                    f'<div><span>Máx. pronosticada</span><span>{pron_max}</span></div>'
+                    f'<div><span>Horas con dato</span><span>{r["horas_ok"]} de 24</span></div></div>',
+                    unsafe_allow_html=True)
+        st.markdown('<div class="dem-ley"><span><i></i>Real</span><span><i class="pron"></i>Pronóstico</span></div>',
+                    unsafe_allow_html=True)
+        grafica_demanda(tabla, gerencia)
+        sin_dato = f" · {r['horas_sin_dato']} h sin dato" if r["horas_sin_dato"] else ""
+        st.markdown(f'<div class="dem-pie">Día de operación {r["fecha"]:%d/%m/%Y} · hora CENACE (la 1 es 00:00–01:00)'
+                    f'{sin_dato}. Última lectura del CENACE: {lectura} ({dem.hace(f["minutos"])}), Ciudad de México. '
+                    'La demanda real se revisa durante el día. Indicativo, no para liquidación; no corresponde a las '
+                    f'fechas MDA del gráfico. <a href="{dem.FUENTE}" target="_blank" rel="noopener">Gráfica oficial del '
+                    'CENACE</a></div>', unsafe_allow_html=True)
+
+
+def metodologia_demanda():
+    with st.expander("Metodología · Operación · Demanda"):
+        st.markdown("""
+- **Fuente:** la [Gráfica de Demanda](https://www.cenace.gob.mx/graficademanda.aspx) pública del CENACE. El servidor del proyecto la lee cada hora (a los :10 y a las 23:55) y publica la última lectura del día. La app solo lee esa publicación, con caché de 10 minutos; nunca consulta al CENACE.
+- **Qué es:** demanda real y pronóstico por hora, en **MW**, del **día en curso** (operación). Es otra línea de tiempo: no es el MDA ni las fechas del gráfico de precios.
+- **Hora CENACE:** 1–24, hora final (la 1 es 00:00–01:00), Ciudad de México. «Demanda real · hora N» es la última hora con dato; el pronóstico y el desvío son de esa misma hora.
+- **Regiones:** SIN no incluye Baja California (BCA) ni Baja California Sur (BCS). **SEN = SIN + BCA + BCS**, solo en las horas en que las tres tienen el valor; si falta una, no se suma.
+- **Faltantes:** una hora sin demanda queda vacía, nunca en 0 (un 0 publicado no es demanda real). «Pendiente» = la hora aún no termina.
+- **Revisiones:** el CENACE revisa la demanda real durante el día; cada lectura reemplaza a la anterior.
+- **Aviso:** información indicativa de la operación, no para liquidación.
+""")
+
 def metodologia_ensemble():
     with st.expander("Metodología · Ensemble"):
         st.markdown("""
@@ -2427,6 +2797,35 @@ ALTO_BARRA_JS = """<script>
   b.dataset.observado = '1';
   const fijar = () => document.documentElement.style.setProperty('--alto-barra', b.getBoundingClientRect().height + 'px');
   new ResizeObserver(fijar).observe(b); fijar(); })();
+</script>"""
+
+
+CABECERA_JS = """<script>
+/* v0.11.2 · Cabecera hasta el ticker: --alto-cabecera = distancia del borde superior del contenedor principal al borde
+   superior del ticker; data-barra-pegada en el documento cuando la barra ya se pegó (la imagen pasó por debajo del ticker). */
+(() => { if (window.__cabecera) return; window.__cabecera = 1;
+  const raiz = document.documentElement;
+  const desplazado = (el) => { for (let e = el; e; e = e.parentElement) if (e.scrollTop > 0) return true;
+                               return window.scrollY > 0; };
+  const medir = () => {
+    const c = document.querySelector('.block-container'), t = document.querySelector('.st-key-ticker');
+    if (!c || !t) return;
+    const arriba = c.getBoundingClientRect().top, linea = t.getBoundingClientRect().top;
+    if (!desplazado(c)) {  // en reposo la barra no está pegada: se mide la distancia real hasta el ticker
+      window.__altoCabecera = Math.round(linea - arriba);
+      raiz.style.setProperty('--alto-cabecera', window.__altoCabecera + 'px');
+      delete raiz.dataset.barraPegada; return;
+    }
+    if (linea - 1 > arriba + (window.__altoCabecera || 0)) raiz.dataset.barraPegada = '1';
+    else delete raiz.dataset.barraPegada;
+  };
+  let pendiente = false;
+  const pedir = () => { if (pendiente) return; pendiente = true;
+                        requestAnimationFrame(() => { pendiente = false; medir(); }); };
+  document.addEventListener('scroll', pedir, {capture: true, passive: true});
+  window.addEventListener('resize', pedir);
+  new MutationObserver(pedir).observe(document.body, {childList: true, subtree: true});
+  medir(); })();
 </script>"""
 
 
@@ -2528,7 +2927,7 @@ def cinta_pnd():
 def conservar_widgets():
     """v0.7.0 · Streamlit borra el estado de un widget que no se dibuja en una corrida. Al pasar a PND (o volver a
     PML) se ocultan pestañas y selectores de la otra modalidad; reescribir su valor lo conserva para el regreso."""
-    claves = ["vista", "zona", "zona_region", "nodo_tension", "modalidad", "yoy", "anio", "lista_region", "lista_estado",
+    claves = ["vista", "vista_pnd", "zona", "zona_region", "nodo_tension", "modalidad", "yoy", "anio", "lista_region", "lista_estado",
               "lista_zona", "lista_zona_region"] + [f"{n}{s}" for n in ("nodo", "nodo_a", "nodo_b")
                                                 for s in ("", "_region", "_estado", "_zona")]
     for clave in claves:
@@ -2539,6 +2938,7 @@ def conservar_widgets():
 st.set_page_config(page_title="PML Explorer", page_icon=str(ASSETS / "logo.svg"), layout="wide",
                    initial_sidebar_state="collapsed")
 st.html(ESTILOS)
+franja()
 # H01: regreso explícito al sitio editorial, fuera de cualquier panel para que se vea en las tres vistas.
 st.markdown(f"[← Mercados · edarji.net]({SITIO_MERCADOS})")
 # v0.8.2 · Barra superior fija (sticky): marca compacta y, más abajo en el código (tras leer el paquete), precio,
@@ -2604,9 +3004,10 @@ else:
     subtitulo.caption("Mercado del Día en Adelanto · SIN (CENACE) · MXN/MWh · PML por nodo y PND por zona de carga, "
                       "por separado · datos diarios publicados, no en tiempo real")
 limites_activos = PND["limites"] if modo_pnd else limites
-chip.markdown(f'<a class="chip-cambiar" href="#elige-solista">Cambiar {"zona" if modo_pnd else "nodo"}</a>',
+chip.markdown(f'<div class="chips"><a class="chip-demanda" href="#demanda-sen">Demanda</a>'
+              f'<a class="chip-cambiar" href="#elige-solista">Cambiar {"zona" if modo_pnd else "nodo"}</a></div>',
               unsafe_allow_html=True)
-st.html(ALTO_BARRA_JS, unsafe_allow_javascript=True)
+st.html(ALTO_BARRA_JS.replace("</script>", "") + CABECERA_JS.replace("<script>", ""), unsafe_allow_javascript=True)
 with barra:
     barra_controles(limites_activos, en_solo, modo_pnd)
     cinta_pnd()
@@ -2617,12 +3018,14 @@ with barra:
 # y Streamlit no vuelve a montar sus gráficas.
 enfocar_detalle(st.empty())
 with st.container(key="shell"):
-    rail, principal = st.columns([1, 5], gap="small")  # anchos reales en CSS: rail 172–200 px, principal el resto
+    # v0.10.0 · Tercera columna: Operación · Demanda (228–264 px; bajo 1360 px pasa al final, ver CSS).
+    rail, principal, lateral = st.columns([1, 5, 1.3], gap="small")  # anchos reales en CSS: rail 172–200 px, principal el resto
 with principal:
     detalle = st.container(key=f"detalle_{'pnd' if modo_pnd else 'pml'}") if en_solo else st.empty()
     mercado = st.container()
 metodologia_ensemble()
 metodologia()
+metodologia_demanda()
 if PND:
     metodologia_pnd()
 if PND and not en_solo:
@@ -2647,20 +3050,24 @@ with mercado:
     vista_ensemble(limites, nodos, version, con_detalle=en_solo)
 with rail:
     atril(nodos, limites, version, con_detalle=en_solo)
+with lateral:
+    panel_demanda()
 if en_solo:
     with detalle:
         with st.container(key="cierre", horizontal=True, gap="medium", vertical_alignment="center"):
             st.button("Cerrar detalle", key="volver", icon=":material/close:", on_click=volver_al_mercado,
                       help="Deja solo el tablero ENSEMBLE, con las mismas fechas, resolución y selección.")
             with st.container(key="pestanas"):
-                if modo_pnd:
-                    st.markdown("**Precio de zona de carga (PND)** · histórico por zona")
+                if modo_pnd:  # v0.9.2: histórico o Chaly's Bebop de la zona (Issue #46)
+                    st.session_state.setdefault("vista_pnd", VISTAS_PND["historico"])
+                    st.radio("Vista PND", list(VISTAS_PND.values()), key="vista_pnd", horizontal=True,
+                             label_visibility="collapsed")
                 else:
                     vista = st.radio("Vista", list(VISTAS), key="vista", horizontal=True,
                                      label_visibility="collapsed", format_func=lambda v: v.split(". ", 1)[1])
         # Si el enlace trae problemas, el panel abre solo para corregirlos.
         panel = st.expander("Vista y filtros", expanded=st.session_state["panel_abierto"])
         if modo_pnd:
-            vista_pnd(panel)
+            (vista_4_pnd if st.session_state["vista_pnd"] == VISTAS_PND["estacional"] else vista_pnd)(panel)
         else:
             VISTAS[vista](limites, nodos, fechas_nodo, version, panel)

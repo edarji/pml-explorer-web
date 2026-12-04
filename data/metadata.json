@@ -1,13 +1,13 @@
 {
   "version_esquema": "2",
-  "generado_utc": "2026-11-27T05:00:06Z",
+  "generado_utc": "2026-12-03T05:00:07Z",
   "fuente": "CENACE SW-PML, MDA, SIN",
   "unidades": "MXN/MWh",
   "convencion_hora": "1-24 hora final",
-  "horario_desde": "2025-11-28",
-  "horario_hasta": "2026-11-27",
+  "horario_desde": "2025-12-04",
+  "horario_hasta": "2026-12-03",
   "diario_desde": "2023-01-01",
-  "diario_hasta": "2026-11-27",
+  "diario_hasta": "2026-12-03",
   "nodos": 2459,
   "archivos": {
     "daily/2023-01.parquet": {
@@ -195,32 +195,12 @@
       "sha256": "dfa0345ecd4510c88e6b659853e1472c68466b677dc6d777b03db782ce03365b"
     },
     "daily/2026-11.parquet": {
-      "filas": 66393,
-      "sha256": "b395da3eaa3307e49ce7f08aeda836f56a5883979ea3024ca27592b284038b95"
+      "filas": 73770,
+      "sha256": "fcd1133a2440ca95dc01311067a45a5e63f82350019c06abba6199c78ba4b750"
     },
-    "hourly/2025-11-28.parquet": {
-      "filas": 58464,
-      "sha256": "5763c1d739f4d35bb8429ce924e518b1750d64dfcdedcf2cfe3e95f5dec34aaf"
-    },
-    "hourly/2025-11-29.parquet": {
-      "filas": 58464,
-      "sha256": "780ea345afe63ae1794100baef5c0b76424e57b1ab75fb891f1133744950dfa6"
-    },
-    "hourly/2025-11-30.parquet": {
-      "filas": 58464,
-      "sha256": "03356820685b8028e0bc02171945a560ff06dd80d67ff64d34dc238c8190fb95"
-    },
-    "hourly/2025-12-01.parquet": {
-      "filas": 58464,
-      "sha256": "c018bd986375f296cf61a6463d9f822390799ab1b460766f17ccaeb43b1ff10c"
-    },
-    "hourly/2025-12-02.parquet": {
-      "filas": 58464,
-      "sha256": "da7b5328a61f464486db57895e5c76e44163f56474401f0e19d8c9f8551c6268"
-    },
-    "hourly/2025-12-03.parquet": {
-      "filas": 58464,
-      "sha256": "d6f4ec75f3271f6bcdbe49bddd1b324032182484c360b050998a0f9de676dcb5"
+    "daily/2026-12.parquet": {
+      "filas": 7377,
+      "sha256": "edb38f4f8e5f6f20cb6a99a90b940d79be873e77a4d3f968905a58a182d83330"
     },
     "hourly/2025-12-04.parquet": {
       "filas": 58464,
@@ -1658,9 +1638,33 @@
       "filas": 59016,
       "sha256": "0bbbe7cf8809e6ed04c0cbe7e8a7c2d85a0d1f16ab5c83b8b7b72814c60e6c44"
     },
+    "hourly/2026-11-28.parquet": {
+      "filas": 59016,
+      "sha256": "1eb64a032595d6a97fe342fc8ce2f344dda13a587cae1035c4083d14658f9ba4"
+    },
+    "hourly/2026-11-29.parquet": {
+      "filas": 59016,
+      "sha256": "b62b5d02a63a2ff66876e1a05d36effcfdc06c0df956aa668ab53c5ebfd50d0f"
+    },
+    "hourly/2026-11-30.parquet": {
+      "filas": 59016,
+      "sha256": "97887a7de4b0061968db113eeb220c19ed7a9afb50159982bae1e1e3bead9b7d"
+    },
+    "hourly/2026-12-01.parquet": {
+      "filas": 59016,
+      "sha256": "4d0528bd5aa1c3f88308f177dd2ce5567c0665009a9bf7c57a53728c2dcbaee9"
+    },
+    "hourly/2026-12-02.parquet": {
+      "filas": 59016,
+      "sha256": "a32e3fc39bfca68ef03c3c7d6d2df3e02f8e6f4e8c9ea73050604344ce70282b"
+    },
+    "hourly/2026-12-03.parquet": {
+      "filas": 59016,
+      "sha256": "5457f6a53654625bc15e98149c446219c90b85cd3249ed7a2fa06902a36e8ec6"
+    },
     "nodes.parquet": {
       "filas": 2459,
-      "sha256": "97cc6e1181e6547478d9675db0389330f9f22bc1af7100629653a6bb0d26a3c8"
+      "sha256": "33c62ac50b882e6529c88b0b0bf25eeaf43ae0640c50ac6f62beaf693de245de"
     }
   }
 }

@@ -1,5 +1,73 @@
 # Validaciones y aceptación pendiente
 
+## 2026-12-01 · v0.11.2 Cabecera hasta la línea del ticker (Issue #19)
+
+Pedido de Lalo sobre v0.11.1: la toma «central y orquesta» baja hasta el borde superior del ticker. En > 640 px es
+una capa a todo el ancho detrás del contenedor principal (`.block-container::before`), con alto `--alto-cabecera`
+que mide un script (mismo bloque que `ALTO_BARRA_JS`) desde arriba hasta `.st-key-ticker`. Marca, controles y el
+encabezado de Streamlit son transparentes en reposo, con sombra para leerse; en cuanto la barra se pega al desplazarse,
+el script marca `data-barra-pegada` y la barra vuelve a negro opaco. En ≤ 640 px sigue la franja propia de v0.11.1.
+Ningún cálculo, filtro, URL, CSV ni paquete cambia.
+
+- Revisado a 1920, 1440, 1280, 1024 y 390 px: la imagen termina en la línea del ticker; al bajar, la barra queda negra
+  y al volver arriba transparente; sin desplazamiento lateral.
+- Nota: un comentario con una etiqueta HTML dentro del script hacía que Streamlit descartara el bloque entero (y con él
+  `--alto-barra`); la prueba `test_franja.py` lo vigila.
+- Capturas: `docs/capturas/v0.11.2-cabecera-ticker/`.
+
+## 2026-12-01 · v0.11.1 Franja superior «central y orquesta» (Issue #19)
+
+Solo presentación, sobre v0.11.0. Arriba de la app, antes de «← Mercados», una franja decorativa con la toma aprobada
+por Lalo (central nuclear, fachada de ladrillo y la orquesta en los ventanales, a escala pequeña; original en
+edarji/edarji.net, rama `diseno/central-y-orquesta`). Imágenes en `static/central-orquesta-{800,1600}.webp`
+(21 y 88 KB) servidas con `enableStaticServing` (no en base64, no viajan en cada rerun); `srcset` elige 800 en móvil.
+Alto `clamp(120px,16vw,220px)` en escritorio y 132 px en móvil; se desvanece al negro y no entra en la barra fija.
+`aria-hidden`, `alt=""`. Ningún cálculo, filtro, URL, CSV ni paquete cambia.
+
+- Revisado a 1440, 1280, 390 y 320 px: imagen cargada y sin desplazamiento lateral (`scrollWidth` = ancho).
+- Capturas: `docs/capturas/v0.11.1-franja-orquesta/`.
+
+## 2026-11-30 · v0.11.0 Dark Trading sobre la app vigente (Issue #49)
+
+Solo presentación: `.streamlit/config.toml` pasa a `base = "dark"` (fondo #000000, tarjetas #1C1C1E, bordes #2C2C2E,
+texto #F2F2F7) y un bloque final de `ESTILOS` sustituye los colores claros de v0.8.0–v0.10.0 (bandejas #111113,
+secundario #A1A1A6, ámbar PML #FFB000, azul PND #0A84FF). Gráficas: `FONDO`, `EJE`, `REJILLA`, `GRIS_YOY`, paletas de
+Chaly's Bebop, distribución, demanda y congestión positiva PND (`GRAFITO`, ahora claro) ajustadas a fondo negro;
+`configurar()` usa texto claro por omisión. Ningún cálculo, filtro, URL, CSV ni paquete cambia.
+
+- Recorrido revisado a 1440, 1280, 390 y 320 px: entrada (ENSEMBLE), PML histórico, YoY, PND, spread, componentes,
+  Chaly's Bebop PML y PND, ticker y demanda. Sin desplazamiento lateral (`scrollWidth` = ancho en los 32 casos).
+- Menús: «Fechas» abierto, búsqueda de nodo desplegada, pestañas, pastillas y grupos segmentados; estado de error de un
+  enlace fuera del paquete. Foco de teclado ámbar visible en pastillas y botones.
+- Contraste de texto normal: #F2F2F7/#000 19:1; #A1A1A6 sobre #111113 7.3:1 y sobre #1C1C1E 6.6:1; negro sobre ámbar
+  11.5:1; negro sobre rojo #FF453A 6.0:1 y sobre verde #30D158 11:1.
+- Capturas: `docs/capturas/v0.11.0-dark-trading/`.
+
+## 2026-11-28 · v0.10.0 Operación · Demanda, panel derecho (Issue #32)
+
+Servidor local leyendo la publicación real de la rama `datos-demanda` copiada a `tests/fixtures/demanda` (2026-11-28 06:10 CDMX: el 27 completo y el 28 hasta la hora 6, 10 gerencias); `main` = v0.9.2 (`5abe459`).
+
+- **Cifras contra los archivos:** el SIN a la hora 6 da 31,190 MW real y 31,432 MW pronóstico (desvío −242 MW, −0.8 %), con máxima real 34,475 MW en h1 y máxima pronosticada 37,564 MW en h19, igual que el CSV. El SEN a la hora 6 es la suma exacta de SIN + BCA + BCS (32,959 MW). NORTE y PENINSULAR, que iban una hora atrás, muestran su propia última hora (h5).
+- **Contrato:** con columnas cambiadas, un 0 marcado como demanda, un estado sin demanda, una gerencia desconocida, horas repetidas, metadata ilegible o sin publicación, el panel no muestra ninguna cifra y deja el enlace al CENACE.
+- **Frescura:** marca la lectura como atrasada pasados 90 minutos, y si el último día publicado no es hoy en Ciudad de México lo dice.
+- **Ancho medido en Chromium:** a 1440 px el rail mide 187 px, el centro 909 px y el panel 245 px; a 1920 px, 200, 1,077 y 264 px. A 1280 px el panel pasa al final, a lo ancho del contenido, con el botón «Demanda» en la barra. A 390 px queda al final, después de la lista. Ningún ancho tiene desplazamiento horizontal.
+- **Sin cambios de precios:** el panel es una columna nueva. Paquetes, cálculos, enlaces y CSV no cambian; la suite anterior pasa completa.
+- **Pruebas:** 322 pasan y 4 se omiten (suite completa). Hay 13 pruebas nuevas en `tests/test_demanda.py`. `tests/conftest.py` apunta la demanda a los archivos de ejemplo, así que las pruebas no usan la red.
+- **Capturas** en `docs/capturas/v0.10.0-demanda/`.
+- **Pendiente para la revisión en vivo:** en Streamlit Cloud, confirmar que `raw.githubusercontent.com` responde. Si no responde, el panel dice «no disponible» y el resto de la app no cambia.
+
+## 2026-11-27 · v0.9.2 Chaly's Bebop PND por zona de carga (Issue #46)
+
+Servidor local; paquete PND del 2023-01-01 al 2026-11-19 (101 zonas, 1,418 archivos horarios); `main` = v0.9.1 (`2c92ceb`).
+
+- **Rendimiento primero (plan A, lectura directa):** una consulta DuckDB de una zona sobre los 1,418 archivos tarda 0.13 a 0.39 s la primera vez en el proceso y 0.10 s la siguiente, con 170 MB de memoria máxima del proceso (4 núcleos). Queda en `st.cache_data` por zona, año y huella del paquete. No hace falta el plan B (paquete derivado diario PND) ni tocar el pipeline.
+- **Reconciliación:** `acumulados_diarios_pnd` contra `serie_pnd(..., "diaria")` en Monterrey, VDM Centro, Riviera Maya y Caborca, todas las fechas del paquete: 0 diferencias de precio y de horas. Con suma ÷ horas redondeado habría 19 diferencias de un centavo en Monterrey por el redondeo; por eso se usa la misma fórmula `ROUND(AVG(pnd), 2)`.
+- Casos: hueco del 2026-05-08 (sin cero ni copia del 7 o del 9, línea partida), 29 de febrero de 2024 fuera con el 1 de marzo en su lugar, 2023 sin banda ni Y−1/Y−2, negativos, zonas con 0 o 1 años previos (sin banda). 17 pruebas nuevas en `tests/test_estacional_pnd.py`.
+- **Regresión contra `main`:** 17 enlaces (los 14 de siempre, 2 Chaly's Bebop PML y 1 PND con YoY) dan las mismas cifras, tablas, avisos y URL; solo cambia en PND el rótulo «histórico por zona», que ahora son las pestañas Histórico · Chaly's Bebop. Los 12 CSV son idénticos byte a byte y los CSV y promedios del Bebop PML también.
+- Navegador: la página de Monterrey 2026 carga completa en unos 3.1 s a 1440, 1920 y 390 px, sin desplazamiento horizontal.
+- Pruebas: 307 pasan, 4 omitidas (suite completa).
+- Capturas en `docs/capturas/v0.9.2-bebop-pnd/`.
+
 ## 2026-11-27 · v0.9.1 Granularidad Horaria · Diaria · Mensual sobre los rangos (Issue #40, seguimiento)
 
 Servidor local; paquete PML del 2023-01-01 al 2026-11-27; `main` = v0.9.0 (`56a3910`).
