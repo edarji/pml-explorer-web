@@ -283,7 +283,9 @@ button[kind=primary],button[kind=primary] p{color:#000}
   flex:0 0 auto !important;width:max-content !important;max-width:none !important}
 .st-key-pista{flex:0 0 auto !important;flex-wrap:nowrap !important;width:max-content !important;gap:0 !important;
   animation:tk-desliza 48s linear infinite;will-change:transform}
-.st-key-cinta:hover .st-key-pista,.st-key-cinta:focus-within .st-key-pista{animation-play-state:paused}
+@media (hover:hover){
+.st-key-cinta:hover .st-key-pista{animation-play-state:paused}
+}
 @keyframes tk-desliza{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 /* Con teclado (foco visible) la cinta se detiene y se vuelve desplazable: el navegador lleva la ficha enfocada a la vista. */
 .st-key-cinta:has(:focus-visible){overflow-x:auto;mask-image:none}
@@ -366,8 +368,8 @@ button[kind=primary],button[kind=primary] p{color:#000}
 .st-key-atril [data-testid=stExpander] summary{padding:.35rem .55rem}
 .st-key-atril [data-testid=stExpander] summary p{font-size:.8rem}
 .st-key-atril .lista-et{font-size:.72rem;line-height:1.35;margin:0}
-/* Lista de dos líneas: clave o zona arriba (recortada con «…»; el texto completo sigue en la etiqueta accesible y en
-   la ayuda al pasar el cursor) y el precio del día abajo. */
+/* Lista de dos líneas: clave o zona arriba (recortada con «…»; el texto completo sigue en la etiqueta accesible)
+   y el precio del día abajo. */
 [class*=st-key-wl_] button{min-height:0;padding:.3rem .55rem}
 [class*=st-key-wl_] button p{white-space:normal;line-height:1.25;font-size:.8rem;text-align:left;min-width:0;width:100%}
 [class*=st-key-wl_] button p em{display:block;font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -462,7 +464,7 @@ button[kind=primary],button[kind=primary] p{color:#000}
 .bebop-leyenda i{display:inline-block;width:18px;border-radius:2px}
 .st-key-bebop_anio [data-testid=stCaptionContainer]{margin:0}
 /* v0.9.1 · Granularidad arriba de los rangos: grupo segmentado compacto; la activa en grafito, las que el rango no
-   admite en gris (el motivo aparece al pasar el mouse). */
+   admite en gris (el motivo aparece en «Fechas»). */
 .st-key-periodo{row-gap:.3rem}
 .st-key-granularidad{gap:0 !important;border:1px solid #C9CBD0;border-radius:999px;background:#F7F7F8;padding:1px}
 .st-key-granularidad button{min-height:1.65rem;padding:0 .8rem;border:0;border-radius:999px;background:transparent;
@@ -1136,13 +1138,11 @@ def controles_rango(limites, en_columnas=True):
 
 
 ETIQUETAS_GRANULARIDAD = {"horaria": "Horaria", "diaria": "Diaria", "mensual": "Mensual"}
-AYUDA_GRANULARIDAD = {"horaria": "Un punto por hora.", "diaria": "Un punto por día: promedio de sus horas con dato.",
-                      "mensual": "Un punto por mes: promedio de sus horas con dato."}
 
 
 def botones_granularidad(limites):
     """v0.9.1 · Pastillas Horaria · Diaria · Mensual sobre los rangos. Las que el rango no admite van desactivadas,
-    con el motivo al pasar el mouse. Solo cambian la gráfica: los indicadores siempre son horarios."""
+    con el motivo en «Fechas». Solo cambian la gráfica: los indicadores siempre son horarios."""
     estado = st.session_state
     inicio, fin = estado["desde"], estado["hasta"]
     with st.container(key="granularidad", horizontal=True, horizontal_alignment="left", gap="small", width="content"):
@@ -1150,9 +1150,7 @@ def botones_granularidad(limites):
             motivo = motivo_no_permitida(resolucion, inicio, fin, limites, max_dias_horaria())
             st.button(ETIQUETAS_GRANULARIDAD[resolucion], key=f"gran_{resolucion}", on_click=elegir_resolucion,
                       args=(resolucion,), disabled=motivo is not None,
-                      type="primary" if estado["resolucion"] == resolucion else "secondary",
-                      help=motivo or f"{AYUDA_GRANULARIDAD[resolucion]} Solo cambia la gráfica; los indicadores "
-                                     "siempre son horarios.")
+                      type="primary" if estado["resolucion"] == resolucion else "secondary")
 
 
 def botones_rango(limites):
@@ -1161,8 +1159,7 @@ def botones_rango(limites):
     with st.container(key="rangos", horizontal=True, horizontal_alignment="left", gap="small", width="content"):
         for opcion in RANGOS_RAPIDOS:
             st.button(ETIQUETAS_RANGO[opcion], key=f"rango_{opcion}", on_click=aplicar_rango, args=(opcion, limites),
-                      type="primary" if rango_rapido(opcion, limites) == actual else "secondary",
-                      help=f"{opcion} (ancla: último día del paquete, {limites['hasta']})")
+                      type="primary" if rango_rapido(opcion, limites) == actual else "secondary")
 
 
 def leer_url(nodos, limites):
@@ -1222,7 +1219,7 @@ def actualizar_url(vista):
         st.query_params.from_dict(nuevo)
 
 
-def descarga_csv(vista_url, tabla, nodos_csv, inicio, fin, resolucion, ayuda=None):
+def descarga_csv(vista_url, tabla, nodos_csv, inicio, fin, resolucion):
     """v0.6.2 · «Descargar CSV» y el enlace de la consulta, debajo de la tarjeta de cada vista.
 
     `tabla` sale de los DataFrames que la vista ya dibujó (exportar.tabla_*), así que el archivo trae los
@@ -1237,8 +1234,7 @@ def descarga_csv(vista_url, tabla, nodos_csv, inicio, fin, resolucion, ayuda=Non
                               | {"vista": st.session_state.get("vista", VISTAS_URL["historico"])})
     with st.container(key="descarga", horizontal=True, vertical_alignment="center", gap="small"):
         st.download_button("Descargar CSV", data=exportar.a_csv(tabla), file_name=nombre,
-                           mime="text/csv", on_click="ignore", icon=":material/download:", key=f"csv_{vista_url}",
-                           help=ayuda or "Los datos de esta gráfica: fecha, hora (si es horaria), nodo y precios en MXN/MWh.")
+                           mime="text/csv", on_click="ignore", icon=":material/download:", key=f"csv_{vista_url}")
         with st.popover("Enlace de esta consulta"):
             st.code(URL_APP + "?" + urlencode(enlace), language=None, wrap_lines=True)
             st.caption("Copia el enlace con el botón de la esquina. Abre esta misma vista con estos filtros.")
@@ -2025,9 +2021,7 @@ def cuerpo_bebop(acumulados, anio, limites, elemento, precio, paleta, fuente, qu
     with st.container(key="descarga", horizontal=True, vertical_alignment="center", gap="small"):
         nombre = f"{precio.lower()}_bebop_{re.sub(r'[^A-Za-z0-9.-]', '_', elemento)}_{anio}.csv"
         st.download_button("Descargar CSV", data=exportar.a_csv(tabla_csv), file_name=nombre, mime="text/csv",
-                           on_click="ignore", icon=":material/download:", key="csv_estacional",
-                           help="Una fila por fecha de calendario: Y, Y−1 y Y−2 con sus años, mínimo, máximo, número y "
-                                "años de la banda, y si Y quedó fuera.")
+                           on_click="ignore", icon=":material/download:", key="csv_estacional")
         with st.popover("Enlace de esta consulta"):
             enlace = construir_enlace(estado_enlace(st.session_state.get("vista")))
             st.code(URL_APP + "?" + urlencode(enlace), language=None, wrap_lines=True)
@@ -2122,9 +2116,7 @@ def vista_pnd(panel):
                         + fila("Congestión", mxn(e["congestion"])) + fila("Desv. estándar", mxn(e["desv_std"]))
                         + fila("Percentil 10", mxn(e["p10"])) + fila("Percentil 90", mxn(e["p90"]))
                         + fila("Cobertura", f"{e['cobertura_pct']}%"), unsafe_allow_html=True)
-    descarga_csv("pnd", exportar.tabla_pnd(df, zona, resolucion), [zona], inicio, fin, resolucion,
-                 ayuda="Los datos de esta gráfica: fecha, hora (si es horaria), zona de carga, PND y sus componentes "
-                       "en MXN/MWh.")
+    descarga_csv("pnd", exportar.tabla_pnd(df, zona, resolucion), [zona], inicio, fin, resolucion)
     st.caption(f"Indicadores calculados sobre las {con_dato:,} horas con dato, en MXN/MWh"
                + ("." if resolucion == "horaria" else f", aunque la gráfica sea {resolucion}.")
                + " Energía, pérdidas y congestión: promedios sobre las mismas horas.")
@@ -2308,25 +2300,21 @@ def etiqueta_fila(texto, precio, horas):
     return f"*{md_literal(texto)}* **{mxn(precio) if precio is not None else 'sin dato'}{parcial}**"
 
 
-def fila_lista(clave_widget, elemento, texto, precio, horas, modalidad, ayuda):
+def fila_lista(clave_widget, elemento, texto, precio, horas, modalidad):
     st.button(etiqueta_fila(texto, precio, horas), key=clave_widget,
-              on_click=entrar_solo, args=(modalidad, elemento), width="stretch", help=ayuda,
+              on_click=entrar_solo, args=(modalidad, elemento), width="stretch",
               type="primary" if solista_actual() == (modalidad, elemento) else "secondary")
 
 
-def lista_watchlist(filas, modalidad, clave, etiqueta, precios, titulo, nombre=None):
-    """Lista del rail: muestra solo las primeras filas (no miles de botones) y «Mostrar más».
-
-    v0.8.3 · `nombre(elemento)` da el nombre completo para la ayuda (la fila angosta puede recortarlo)."""
+def lista_watchlist(filas, modalidad, clave, etiqueta, precios, titulo):
+    """Lista del rail: muestra solo las primeras filas (no miles de botones) y «Mostrar más»."""
     st.session_state.setdefault("wl_n", WATCHLIST_N)
     n = st.session_state["wl_n"]
     st.markdown(f'<div class="lista-et">{titulo}</div>', unsafe_allow_html=True)
     with st.container(key=clave):
         for i, elemento in enumerate(filas[:n]):
             precio, horas = precios.get(elemento, (None, None))
-            completo = nombre(elemento) if nombre else etiqueta(elemento)
-            fila_lista(f"{clave}_{i}", elemento, etiqueta(elemento), precio, horas, modalidad,
-                       f"Poner al frente {completo}. Precio: promedio del día de referencia, MXN/MWh.")
+            fila_lista(f"{clave}_{i}", elemento, etiqueta(elemento), precio, horas, modalidad)
     if len(filas) > n:
         st.button(f"Mostrar {min(WATCHLIST_MAS, len(filas) - n)} más ({len(filas) - n})", key=f"mas_{clave}",
                   on_click=mostrar_mas, type="tertiary")
@@ -2364,9 +2352,7 @@ def atril(nodos, limites, version, con_detalle):
             # Se fija antes de dibujar el control: así sigue siempre a la modalidad (también si cambió en la cabecera).
             estado["rail_modo"] = "Zonas" if modo_pnd else "Nodos"
             st.segmented_control("Mostrar", list(MODOS_RAIL), key="rail_modo", on_change=cambiar_modo_rail,
-                                 label_visibility="collapsed", width="stretch",
-                                 help="Nodos: PML por NodoP. Zonas: PND por zona de carga. Cambia también el precio "
-                                      "de la cabecera; PML y PND no se mezclan.")
+                                 label_visibility="collapsed", width="stretch")
         else:
             st.caption("PND por zona de carga no está en esta publicación: solo nodos PML.")
         if modo_pnd:
@@ -2389,9 +2375,7 @@ def atril(nodos, limites, version, con_detalle):
             estado.setdefault("nodo_tension", TENSION_INICIAL)
             if UBICACION:
                 st.segmented_control("Tensión (kV)", list(TENSIONES), key="nodo_tension", on_change=reiniciar_lista,
-                                     format_func=lambda t: t.replace(" kV", ""), width="stretch",
-                                     help="Tensión del NodoP según el Catálogo de NodosP de CENACE (no se deduce "
-                                          "de la clave). «Todas» incluye también 69, 85, 138 kV y otras.")
+                                     format_func=lambda t: t.replace(" kV", ""), width="stretch")
             filtrados = nodos_de_lista(nodos)
             nombres = UBICACION.get("nombres", {}) if UBICACION else {}
             st.selectbox("Buscar nodo", filtrados, index=None, key="buscar_pml",
@@ -2413,8 +2397,7 @@ def atril(nodos, limites, version, con_detalle):
                 precios = {}
             tension = estado.get("nodo_tension") or "Todas"
             lista_watchlist(filtrados, "pml", "wl_pml", str, precios,
-                            f"{len(filtrados):,} nodos · {tension} · PML promedio<br>del {dia} · MXN/MWh",
-                            nombre=lambda n: cat_nodos.etiqueta(n, nombres))
+                            f"{len(filtrados):,} nodos · {tension} · PML promedio<br>del {dia} · MXN/MWh")
 
 
 def kpis(celdas):
@@ -2550,8 +2533,7 @@ def distribucion_pnd(ranking, dia):
                 parcial = f" · {z.horas} h" if z.horas < 24 else ""
                 st.button(f"{z.elemento.title()} · {mxn(z.promedio)}{parcial}", key=f"dz_pnd_{i}",
                           on_click=entrar_solo, args=("pnd", z.elemento),
-                          type="primary" if solista_actual() == ("pnd", z.elemento) else "secondary",
-                          help=f"Poner al frente {z.elemento}. Promedio de {z.horas} de 24 horas con dato, MXN/MWh.")
+                          type="primary" if solista_actual() == ("pnd", z.elemento) else "secondary")
         if parciales:
             st.caption(f"{parciales} zona{'s' if parciales != 1 else ''} con menos de 24 horas con dato: su promedio "
                        "usa solo esas horas (sin dato no es cero).")
@@ -2565,8 +2547,7 @@ def lista_ranking(titulo, filas, modalidad, clave, etiqueta):
             parcial = f" · {fila_.horas} h" if fila_.horas < 24 else ""
             st.button(f"{etiqueta(fila_.elemento)} · {mxn(fila_.promedio)}{parcial}", key=f"{clave}_{i}",
                       on_click=entrar_solo, args=(modalidad, fila_.elemento), width="stretch",
-                      type="primary" if solista_actual() == (modalidad, fila_.elemento) else "secondary",
-                      help=f"Poner al frente {fila_.elemento}. Promedio de {fila_.horas} horas con dato, MXN/MWh.")
+                      type="primary" if solista_actual() == (modalidad, fila_.elemento) else "secondary")
 
 
 def seccion_pml(dia, total, version):
@@ -2863,10 +2844,14 @@ def barra_controles(limites_activos, en_solo, modo_pnd):
                       "anterior): promedio de cada periodo, diferencia en MXN/MWh y, en diaria o mensual, la curva "
                       "del año anterior en gris. Disponible en PML histórico y en PND.")
         with st.popover("Fechas", icon=":material/calendar_month:", width="content"):
-            controles_rango(limites_activos, en_columnas=False)
+            inicio, fin, _ = controles_rango(limites_activos, en_columnas=False)
             st.caption("1D, 7D, Mes y YTD se anclan en el último día publicado del paquete de este precio, nunca "
                        "en el reloj. YTD: del 1 de enero de ese año a ese día. Resolución de la gráfica (arriba de "
                        "los rangos): con 1 día, horaria; hasta 7 días, horaria o diaria; con más, también mensual.")
+            for resolucion in RESOLUCIONES:
+                motivo = motivo_no_permitida(resolucion, inicio, fin, limites_activos, max_dias_horaria())
+                if motivo:
+                    st.caption(f"{ETIQUETAS_GRANULARIDAD[resolucion]} · {motivo}")
         estado = st.session_state
         st.markdown(f'<div class="estado-barra"><span class="activo">{texto_solista(en_solo, modo_pnd)}</span>'
                     f'<span>{estado["desde"]} → {estado["hasta"]} · {estado["resolucion"]}</span>'
@@ -2920,7 +2905,7 @@ def cinta_pnd():
                         cambio = ticker.cambio(ficha)
                         etiqueta = f"*{ficha['zona']}* **{precio}**" + (f" `{cambio}`" if cambio else "")
                         st.button(etiqueta, key=f"tk{copia}_{clase}_{slug}", on_click=entrar_solo,
-                                  args=("pnd", ficha["zona"]), help=ticker.descripcion(ficha, dia, previo))
+                                  args=("pnd", ficha["zona"]))
     st.html(TICKER_JS, unsafe_allow_javascript=True)
 
 
@@ -3055,8 +3040,7 @@ with lateral:
 if en_solo:
     with detalle:
         with st.container(key="cierre", horizontal=True, gap="medium", vertical_alignment="center"):
-            st.button("Cerrar detalle", key="volver", icon=":material/close:", on_click=volver_al_mercado,
-                      help="Deja solo el tablero ENSEMBLE, con las mismas fechas, resolución y selección.")
+            st.button("Cerrar detalle", key="volver", icon=":material/close:", on_click=volver_al_mercado)
             with st.container(key="pestanas"):
                 if modo_pnd:  # v0.9.2: histórico o Chaly's Bebop de la zona (Issue #46)
                     st.session_state.setdefault("vista_pnd", VISTAS_PND["historico"])
