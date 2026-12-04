@@ -1,0 +1,34 @@
+{
+  "version_esquema": "gt-1",
+  "generado_utc": "2026-12-04T02:15:30Z",
+  "mercado": "Mercado Mayorista de Guatemala",
+  "variable": "Precio de Oportunidad de la Energía (POE)",
+  "unidades": "USD/MWh",
+  "zona_horaria": "America/Guatemala (UTC-6, sin horario de verano)",
+  "convencion_hora": "0-23 = hora de inicio del intervalo ('De' del AMM)",
+  "agregacion": "promedios simples de las horas, sin ponderar por demanda",
+  "fuente": {
+    "nombre": "Administrador del Mercado Mayorista (AMM), Guatemala - Posdespacho Diario, hoja POE",
+    "url": "https://www.amm.org.gt/portal/?page_id=145",
+    "patron_archivo": "https://www.amm.org.gt/pdfs2/post_despacho/POSDESPACHO_DIARIO/AAAA/MM_MES/PDAAAAMMDD.zip",
+    "nota": "Datos de posdespacho: el AMM los publica como sujetos a revisión y no definitivos. Los valores oficiales de liquidación son los del Informe de Transacciones Económicas (ITE)."
+  },
+  "desde": "2019-06-01",
+  "hasta": "2026-12-02",
+  "dias_con_dato": 2742,
+  "dias_sin_dato": [],
+  "archivos": {
+    "poe_horario.parquet": {
+      "filas": 65808,
+      "sha256": "abbfa0b731da6b518d5dfc3604eb694cdfa508c8fce9b9465ad273c653a3e03d"
+    },
+    "poe_diario.parquet": {
+      "filas": 2742,
+      "sha256": "c5ec0fc3e38181668ffe1551011255a271aa98b451b987421156838686d11837"
+    },
+    "poe_mensual.parquet": {
+      "filas": 91,
+      "sha256": "9fee2bed55f0aac5d06a3a171376928c3437832cd6ae8c4844f4c4e8744416f4"
+    }
+  }
+}
