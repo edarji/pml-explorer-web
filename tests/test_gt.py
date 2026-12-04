@@ -198,7 +198,7 @@ class App(unittest.TestCase):
         self.assertFalse(at.exception)
         textos = " ".join(m.value for m in at.markdown)
         self.assertIn("Datos preliminares", textos)
-        self.assertIn("POE posdespacho", textos)
+        self.assertIn("AMM · posdespacho · POE", textos)  # barra de estado: fuente y serie
 
     def test_ytd_y_vuelta_a_1d_horaria(self):
         at = self.app()

@@ -181,7 +181,12 @@ class RangosRapidosApp(unittest.TestCase):
 
     def test_mes_en_curso_se_marca_parcial(self):
         inicio, fin = self.esperado["Mes en curso"]
-        app = self.pulsar("1. PML histórico", "nodo", "Mes en curso", "mensual")
+        app = self.pulsar("1. PML histórico", "nodo", "Mes en curso", "horaria")
+        if app.button(key="gran_mensual").disabled:
+            # Primeros días del mes: el rango es muy corto y la app desactiva «mensual» (con su motivo en «Fechas»).
+            self.skipTest("mensual desactivado: el mes en curso tiene pocos días")
+        app.button(key="gran_mensual").click().run()
+        self.assertFalse(app.exception)
         textos = " ".join(c.value for c in app.caption)
         if fin.day < 28 or inicio.day > 1:
             self.assertIn("▼ Periodos parciales", textos)
