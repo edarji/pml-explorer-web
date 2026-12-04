@@ -10,6 +10,7 @@ No lee `data/` ni `pnd/`: México queda intacto.
 """
 import ast
 import base64
+from functools import lru_cache
 from datetime import datetime
 from pathlib import Path
 
@@ -25,8 +26,7 @@ VERSION_APP = "v0.1 beta"
 RAIZ = Path(__file__).resolve().parent
 ASSETS = RAIZ / "assets"
 SITIO_MERCADOS = "https://edarji.net/mercados/"
-AMBAR, EJE, REJILLA = "#FFB000", "#C9CBD0", "#E3E5E9"   # mismos colores que app.py sobre tarjeta clara (v0.8.1)
-TEXTO, TEXTO_2 = "#1C1C1E", "#5A5D63"
+AMBAR = "#FFB000"
 DIAS_CON_MARCA_DIARIA = 62
 RANGOS = {"Último día": "1D", "Últimos 7 días": "7D", "Mes en curso": "Mes", "Año en curso": "YTD"}
 GRANULARIDAD = {"horaria": "Horaria", "diaria": "Diaria", "mensual": "Mensual"}
@@ -35,13 +35,35 @@ TITULO = {"horaria": "POE horario", "diaria": "POE promedio diario", "mensual": 
 
 # ------------------------------------------------------------------ piezas compartidas con app.py
 
+@lru_cache(maxsize=32)
 def constante_de_app(nombre):
     """Una constante de texto de app.py (estilos compartidos) sin importar ni ejecutar la app de México."""
     arbol = ast.parse((RAIZ / "app.py").read_text(encoding="utf-8"))
     for nodo in arbol.body:
-        if isinstance(nodo, ast.Assign) and getattr(nodo.targets[0], "id", None) == nombre:
+        if not isinstance(nodo, ast.Assign):
+            continue
+        destino = nodo.targets[0]
+        if getattr(destino, "id", None) == nombre:
             return ast.literal_eval(nodo.value)
+        if isinstance(destino, ast.Tuple) and isinstance(nodo.value, ast.Tuple):   # A, B = "x", "y"
+            for d, v in zip(destino.elts, nodo.value.elts):
+                if getattr(d, "id", None) == nombre:
+                    return ast.literal_eval(v)
     return ""
+
+
+# Colores de las gráficas: los vigentes de app.py (v0.11.x Dark Trading), leídos de la app MX para no divergir.
+EJE = constante_de_app("EJE") or "#3A3A3C"
+REJILLA = constante_de_app("REJILLA") or "#26262A"
+TEXTO_2 = constante_de_app("TEXTO_GRAFITO_2") or "#A1A1A6"
+
+
+def franja():
+    """Misma franja decorativa de cabecera que app.franja (v0.11.1); la imagen se sirve desde static/."""
+    st.html('<div class="franja" aria-hidden="true"><img alt="" decoding="async" '
+            'src="app/static/central-orquesta-1600.webp" '
+            'srcset="app/static/central-orquesta-800.webp 800w, app/static/central-orquesta-1600.webp 1600w" '
+            'sizes="(max-width: 640px) 100vw, min(100vw, 1640px)" width="1600" height="533"></div>')
 
 
 def logo():
@@ -173,6 +195,7 @@ def ver_dia(dia):
 st.set_page_config(page_title="Guatemala Price Explorer", page_icon=str(ASSETS / "logo.svg"), layout="wide",
                    initial_sidebar_state="collapsed")
 st.html(constante_de_app("ESTILOS"))
+franja()
 st.markdown(f"[← Mercados · edarji.net]({SITIO_MERCADOS})")
 
 barra = st.container(key="barra", horizontal=True, vertical_alignment="center", gap="medium")
@@ -265,7 +288,8 @@ with st.container(key="tarjeta"):
         st.markdown(f"**{TITULO[resolucion]} (USD/MWh)** · {inicio} a {fin}")
         st.altair_chart(grafica_poe(s, resolucion), width="stretch")
         if resolucion != "horaria":
-            st.caption("Línea: promedio simple de las horas con dato. Banda: mínimo y máximo horario de cada periodo.")
+            st.caption("Línea: promedio simple de las horas con dato. Banda: extremos horarios (mínimo y máximo) de cada "
+                       "periodo, no un intervalo de confianza.")
     with der, st.container(key="ficha"):
         st.markdown(barra_rango("Rango horario del periodo", e["minimo"], e["maximo"], e["promedio"])
                     + (barra_rango(f"Rango del {fin}", dia["minimo"], dia["maximo"], dia["promedio"])
@@ -297,7 +321,8 @@ with st.container(key="tarjeta_curvas"):
         st.markdown("**Perfil horario** · POE promedio por hora del día en el rango (USD/MWh)")
         st.altair_chart(grafica_perfil(gd.perfil_horario(H, inicio, fin)), width="stretch")
     with marg_col:
-        st.markdown("**Generador marginal** · proporción de horas en que fijó el POE")
+        st.markdown("**Generador marginal** · frecuencia de marginalidad: proporción de las horas con dato en que cada "
+                    "central fijó el POE (10 más frecuentes). No es participación en la generación.")
         st.dataframe(gd.marginales(H, inicio, fin).head(10), hide_index=True, width="stretch", height=230,
                      column_config={"generador_marginal": "Central", "horas": st.column_config.NumberColumn("Horas"),
                                     "pct_horas": st.column_config.ProgressColumn("% horas", format="%.1f%%",
@@ -310,3 +335,8 @@ fuente = META["fuente"]
 st.markdown(f"**Fuente:** [{fuente['nombre']}]({fuente['url']}). {fuente['nota']}")
 st.caption(f"Guatemala Price Explorer {VERSION_APP} · esquema {META['version_esquema']} · datos {LIM['desde']} a "
            f"{LIM['hasta']} · actualizado {gd.actualizado_gt(META)} (hora de Guatemala) · Electricity Markets Monitor")
+# Scripts de la barra fija y de la cabecera de app.py (miden --alto-barra/--alto-cabecera y vuelven opaca la barra al
+# pegarse). Sin ellos, los estilos v0.11.2 dejarían la barra transparente sobre el contenido.
+_js = constante_de_app("ALTO_BARRA_JS").replace("</script>", "") + constante_de_app("CABECERA_JS").replace("<script>", "")
+if _js.strip():
+    st.html(_js, unsafe_allow_javascript=True)
