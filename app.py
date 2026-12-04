@@ -368,8 +368,8 @@ button[kind=primary],button[kind=primary] p{color:#000}
 .st-key-atril [data-testid=stExpander] summary{padding:.35rem .55rem}
 .st-key-atril [data-testid=stExpander] summary p{font-size:.8rem}
 .st-key-atril .lista-et{font-size:.72rem;line-height:1.35;margin:0}
-/* Lista de dos líneas: clave o zona arriba (recortada con «…»; el texto completo sigue en la etiqueta accesible y en
-   la ayuda al pasar el cursor) y el precio del día abajo. */
+/* Lista de dos líneas: clave o zona arriba (recortada con «…»; el texto completo sigue en la etiqueta accesible)
+   y el precio del día abajo. */
 [class*=st-key-wl_] button{min-height:0;padding:.3rem .55rem}
 [class*=st-key-wl_] button p{white-space:normal;line-height:1.25;font-size:.8rem;text-align:left;min-width:0;width:100%}
 [class*=st-key-wl_] button p em{display:block;font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -464,7 +464,7 @@ button[kind=primary],button[kind=primary] p{color:#000}
 .bebop-leyenda i{display:inline-block;width:18px;border-radius:2px}
 .st-key-bebop_anio [data-testid=stCaptionContainer]{margin:0}
 /* v0.9.1 · Granularidad arriba de los rangos: grupo segmentado compacto; la activa en grafito, las que el rango no
-   admite en gris (el motivo aparece al pasar el mouse). */
+   admite en gris (el motivo aparece en «Fechas»). */
 .st-key-periodo{row-gap:.3rem}
 .st-key-granularidad{gap:0 !important;border:1px solid #C9CBD0;border-radius:999px;background:#F7F7F8;padding:1px}
 .st-key-granularidad button{min-height:1.65rem;padding:0 .8rem;border:0;border-radius:999px;background:transparent;
