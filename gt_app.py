@@ -18,6 +18,7 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
+import gt_curva as gcv
 import gt_datos as gd
 import gt_ticker as gtk
 import rangos
@@ -163,6 +164,26 @@ def grafica_perfil(p):
 
 
 @st.cache_data(max_entries=2, show_spinner=False)
+def tarjeta_merito():
+    """Merit Order (Marimekko) sincronizada con fecha / hora GT / versión. Solo con la fuente privada local."""
+    ofertas = pd.read_parquet(gcv.ARCHIVO_PRIVADO)
+    with st.container(key="tarjeta_merito"):
+        st.markdown("**Merit Order** · curva de oferta disponible por bloque (borrador, no validado; no es el POE)")
+        fechas = sorted(ofertas["fecha_operacion"].unique())
+        c1, c2, c3, c4 = st.columns(4)
+        fecha = c1.selectbox("Fecha de operación", fechas, index=len(fechas) - 1, key="mo_fecha")
+        hora = c2.selectbox("Hora GT (inicio)", list(range(24)), index=19, key="mo_hora", format_func=lambda h: f"{h:02d}:00")
+        vers = gcv.versiones(ofertas, fecha)
+        version = c3.selectbox("Versión (por emisión)", vers, index=len(vers) - 1, key="mo_version")
+        col_precio = c4.selectbox("Precio", list(gcv.PRECIOS), format_func=gcv.PRECIOS.get, key="mo_precio")
+        curva = gcv.construir_curva(gcv.seleccionar(ofertas, fecha, hora, version), mw="mw_disponible",
+                                    precio=col_precio)
+        st.altair_chart(configurar(gcv.grafica(curva, color=AMBAR)), width="stretch")
+        st.caption(f"{gcv.banda_de_hora(hora)} · {len(curva.bloques)} bloques · {curva.mw_total:,.1f} MW · "
+                   f"{len(curva.excluidas)} excluidos (sin MW o faltantes; nada se imputa)")
+        st.dataframe(curva.bloques, hide_index=True, width="stretch", height=240)
+
+
 def cargar(clave):
     """Paquete validado. `clave` = huella de metadata.json + versión de app: una corrección invalida la caché."""
     return gd.leer(gd.GT_DIR)
@@ -333,6 +354,9 @@ with st.container(key="tarjeta_curvas"):
                      column_config={"generador_marginal": "Central", "horas": st.column_config.NumberColumn("Horas"),
                                     "pct_horas": st.column_config.ProgressColumn("% horas", format="%.1f%%",
                                                                                  min_value=0, max_value=100)})
+
+if gcv.disponible():  # GT v0.2 borrador: apagado en producción (variable explícita + archivo privado local)
+    tarjeta_merito()
 
 with st.expander("Tabla de la gráfica"):
     st.dataframe(s.drop(columns=["generador_marginal"], errors="ignore"), hide_index=True, width="stretch")

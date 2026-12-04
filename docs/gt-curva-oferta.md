@@ -1,0 +1,77 @@
+# GT v0.2 · Curva de oferta real AMM (Marimekko) — contrato borrador `gt-oferta-0`
+
+Estado: **borrador, no conectado.** Ninguna fuente del AMM alimenta esta vista en el repositorio ni en producción.
+El paquete público `gt-1` no cambia. Coordinación en edarji/edarji.net#8.
+
+## Fuente auditada (solo metodología y conteos)
+
+Se revisaron, de forma privada, el programa de despacho diario original (WEB) y una nueva versión (V1) de una misma
+fecha de operación de diciembre de 2026. En el repositorio no hay filas, valores por unidad ni capturas.
+
+**Hoja `LDM`.** Contiene 8 listas con los mismos 163 identificadores de bloque, cada una sin duplicados:
+
+| Lista | Columnas | Orden |
+|---|---|---|
+| «Costos variables de centrales» (1) | Nemo, Planta, Potencia Disponible, Costo US$/MWh | ascendente por costo |
+| «Precio de mercado de central…» por banda de demanda (7) | las mismas + `FPNE` | ascendente por precio |
+
+- Bandas (hora GT de inicio): 00–05 mínima, 06–09 media, 10–12 máxima, 13–17 media, 18–20 máxima, 21–22 media,
+  23 mínima. Cubren las 24 horas sin traslape. Ver `gt_curva.BANDAS`.
+- En las 7 listas por banda, `precio = CVG ÷ FPNE` se cumple en 163/163 bloques de cada banda (FPNE = factor de
+  pérdidas nodales; el precio queda referido al nodo). En la muestra, precio y CVG coinciden solo en los 26 bloques de costo 0.
+- La potencia disponible por banda difiere de la diaria en parte de los bloques: **la disponibilidad es por banda, no
+  diaria.** La curva de una hora usa la lista de su banda.
+- En la lista base, 44 bloques tienen 0 MW (no dibujan banda) y 26 tienen costo 0; no hay costos negativos ni
+  faltantes en la muestra.
+- Al final de la hoja hay dos tablas que esta versión **no modela**: interconexiones (4 nodos, valor por banda) y
+  centrales con tramos de carga parcial (4 centrales, costo por rango de MW).
+
+**Mapeo con la hoja `PROGRAMA`** (fila de códigos de unidad, 165 columnas):
+
+- 147 de 163 identificadores LDM tienen columna en `PROGRAMA`; en 145 de ellos la potencia disponible diaria de
+  `LDM` coincide con `POT. DISP.` del programa.
+- 16 identificadores LDM sin columna: 13 ofertas de agentes con código propio (no unidades físicas), 1 de
+  interconexión y 2 agregados de central cuyas unidades aparecen separadas en `PROGRAMA`.
+- 18 columnas de `PROGRAMA` sin identificador LDM: 8 unidades de esos agregados y 10 columnas que no son generación
+  (totales, intercambios, demanda, reservas).
+
+**Versiones.** En la muestra, WEB y V1 tienen `LDM` y `POT. DISP.` idénticos (1,304/1,304 pares bloque–banda) y
+despacho distinto. Es una sola observación: no se asume que la oferta nunca cambie entre versiones; por eso la vista
+selecciona versión explícitamente (orden por hora de emisión, igual que la conciliación del POE).
+
+## Contrato `gt-oferta-0` (privado)
+
+Archivo local `gt/oferta/curva_oferta.parquet`, excluido por `.gitignore` (`gt/**`). Una fila por fecha × versión ×
+banda × bloque:
+
+| columna | tipo | nota |
+|---|---|---|
+| fecha_operacion | date | día de operación |
+| version_id | str | WEB, V#, R#_HHMM (del nombre del archivo) |
+| emitido_ts | timestamp UTC | misma regla de emisión que el POE |
+| banda | str | etiqueta literal de la lista LDM |
+| id | str | Nemo |
+| nombre | str | Planta generadora |
+| mw_disponible | float | potencia disponible de la banda |
+| cvg_usd_mwh | float | costo variable de la lista base |
+| fpne | float | factor de la lista de banda |
+| precio_nodo_usd_mwh | float | precio de la lista de banda |
+
+## Construcción (`gt_curva.construir_curva`)
+
+Orden por precio ascendente y empates por id; ancho = MW; MW = 0 sin banda; faltantes y MW negativos excluidos con
+motivo, nunca imputados; precios negativos admitidos. Invariante: suma de MW de la lista = ancho total dibujado.
+`precio_en` es una lectura de la curva, **no el POE oficial** (restricciones, intercambios y carga parcial no
+modelados).
+
+## Activación
+
+`gt_curva.disponible()` exige `GT_CURVA_OFERTA=1` **y** el archivo privado. En Streamlit Community Cloud ninguna de
+las dos existe, así que la vista no aparece. No hay conexión a `gt_publicar` ni al paquete `gt-1`.
+
+## Pendiente de validar antes de habilitar
+
+1. Permiso de redistribución de este dataset (la opción A de #9 cubre solo el POE derivado).
+2. Más fechas y redespachos (R#) para confirmar estabilidad de estructura y cambios entre versiones.
+3. Tratamiento de interconexiones y tramos de carga parcial.
+4. Formato .xls histórico (antes de 2019-06), si se requiere historia.
