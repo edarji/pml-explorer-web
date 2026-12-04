@@ -197,8 +197,10 @@ st.set_page_config(page_title="Guatemala Price Explorer", page_icon=str(ASSETS /
 st.html(constante_de_app("ESTILOS"))
 # GT: el ticker tiene 3 fichas fijas (sin pista que se desplace). En pantallas angostas bajan de renglón en lugar de
 # quedar recortadas por el overflow de la cinta de app.py.
+# app.py fija [class*="st-key-tk_copia_"] con !important (nowrap, max-content): hace falta más especificidad.
 st.html("<style>@media (max-width:640px){.st-key-cinta:has(.st-key-tk_copia_a){overflow:visible;mask-image:none;"
-        "-webkit-mask-image:none}.st-key-tk_copia_a{flex-wrap:wrap;row-gap:.4rem}}</style>")
+        "-webkit-mask-image:none}.st-key-cinta .st-key-tk_copia_a.st-key-tk_copia_a{flex-wrap:wrap !important;"
+        "width:auto !important;max-width:100% !important;flex:1 1 auto !important;row-gap:.4rem}}</style>")
 franja()
 st.markdown(f"[← Mercados · edarji.net]({SITIO_MERCADOS})")
 
