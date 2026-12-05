@@ -319,6 +319,28 @@ class Comparacion(unittest.TestCase):
         self.assertEqual(capa["y"]["scale"]["domain"], [-5, 40])
 
 
+class Anonima(unittest.TestCase):
+    """Versión pública con etiquetas por tecnología (HID-01, TER-07…): sin columna ni tooltip de nombre."""
+
+    def setUp(self):
+        self.c = gc.construir_curva(pd.DataFrame({"id": ["HID-01", "TER-07"], "nombre": [None, None],
+                                                  "tecnologia": ["Turbinas Hidráulicas", "Turbinas De Vapor"],
+                                                  "mw": [100, 50], "precio": [0, 80]}))
+
+    def test_lista_sin_nombre(self):
+        self.assertNotIn("nombre", gc.lista(self.c).columns)
+        self.assertEqual(list(gc.lista(self.c)["id"]), ["HID-01", "TER-07"])
+
+    def test_tooltip_sin_central(self):
+        try:
+            import altair  # noqa: F401
+        except ImportError:
+            self.skipTest("altair no instalado")
+        titulos = [t.get("title") for t in gc.grafica(self.c).to_dict()["layer"][0]["encoding"]["tooltip"]]
+        self.assertNotIn("Central", titulos)
+        self.assertIn("Bloque", titulos)
+
+
 class Grafica(unittest.TestCase):
     def test_un_rectangulo_por_bloque(self):
         try:

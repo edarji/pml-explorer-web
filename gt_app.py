@@ -231,7 +231,11 @@ def tarjeta_merito():
                 st.altair_chart(configurar(gcv.grafica(curva, titulo_precio=gcv.PRECIOS[col_precio],
                                                        contexto=contexto)), width="stretch")
             with lista_col:
-                st.dataframe(gcv.lista(curva), hide_index=True, width="stretch", height=360)
+                st.dataframe(gcv.lista(curva), hide_index=True, width="stretch", height=360,
+                             column_config={"mw": st.column_config.NumberColumn("MW", format="%.1f"),
+                                            "precio": st.column_config.NumberColumn("USD/MWh", format="%.2f"),
+                                            "tecnologia": st.column_config.TextColumn("Tecnología", width="small"),
+                                            "orden": st.column_config.NumberColumn("#", width="small")})
             st.caption(f"{rotulo} · {banda} · versión {version} emitida {contexto['emitido']} · "
                        + texto_cobertura(gcv.resumen(curva)))
         else:

@@ -89,6 +89,15 @@ Nunca se suman ambos, en ninguno de los dos alcances.
 total una sola vez (no por tramo) y el resumen las declara. Modelar tramos ΔMW requiere acreditar antes que los
 rangos son costos marginales incrementales.
 
+## Versión anónima (decisión de Eduardo, 2026-12-05)
+
+La versión que se publique **no lleva Nemo ni nombres** de planta o de agente. power-market-lab (`gt_oferta.py`) escribe aparte `data/gt/oferta/publico/curva_oferta.parquet`, con el mismo contrato `gt-oferta-1`:
+
+- `id` es una etiqueta estable por tecnología: `HID-01`, `TER-07`, `SOL-03`… Las tres térmicas (vapor, gas y motores) usan `TER`; además hay `GEO`, `EOL`, `INT` (interconexión), `COM` (oferta comercial), `MIX` y `OTR`.
+- `nombre` va vacío.
+- La tabla de equivalencias queda solo en privado (`data/gt/oferta/etiquetas.csv`). Una etiqueta asignada no cambia, y la numeración no sigue el orden alfabético del Nemo.
+- La app omite la columna y el tooltip de nombre cuando no hay nombres. Cada tecnología tiene un color fijo (Tableau 10).
+
 ## Activación
 
 `gt_curva.disponible()` exige `GT_CURVA_OFERTA=1` **y** el archivo privado. En Streamlit Community Cloud ninguna de

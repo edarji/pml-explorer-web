@@ -34,6 +34,11 @@ COLUMNAS_OFERTA = ("fecha_operacion", "version_id", "emitido_ts", "banda", "id",
 # Especificación (#8): altura = CVG registrado. El precio referido al nodo queda como lectura alternativa.
 PRECIOS = {"cvg_usd_mwh": "CVG declarado (USD/MWh)", "precio_nodo_usd_mwh": "Precio referido al nodo (CVG ÷ FPNE)"}
 TECNOLOGIA_DESCONOCIDA = "Desconocida"
+# Un color fijo por tecnología (paleta Tableau 10): la paleta por defecto del tema repetía colores entre grupos.
+COLORES_TECNOLOGIA = {"Turbinas Hidráulicas": "#4E79A7", "Solar": "#F2CF5B", "Eólico": "#76B7B2",
+                      "Geotérmico": "#E15759", "Turbinas De Vapor": "#9C755F", "Turbinas De Gas": "#B07AA1",
+                      "Motores Reciprocantes": "#BAB0AC", "Mixta": "#EDC948", "Interconexión": "#59A14F",
+                      "Oferta comercial": "#FF9DA7", TECNOLOGIA_DESCONOCIDA: "#79706E"}
 
 # ------------------------------------------------------------------ clasificación de bloques (P0)
 
@@ -245,11 +250,20 @@ def resumen(curva):
             "por_precio": list(map(tuple, por_precio.itertuples(index=False, name=None)))}
 
 
+COLUMNAS_LISTA = ("orden", "id", "nombre", "tecnologia", "mw", "precio", "tipo_bloque", "carga_parcial", "motivo")
+
+
 def lista(curva):
-    """Listado sincronizado: bloques en orden de mérito y, después, los excluidos con su motivo (no se pierden)."""
+    """Listado sincronizado: bloques en orden de mérito y, después, los excluidos con su motivo (no se pierden).
+
+    Solo las columnas de lectura (COLUMNAS_LISTA presentes); `nombre` se omite si no trae ningún valor.
+    """
     b = curva.bloques.assign(orden=range(1, len(curva.bloques) + 1), motivo="")
     e = curva.excluidas.assign(orden=pd.NA)
-    return pd.concat([b, e], ignore_index=True)
+    t = pd.concat([b, e], ignore_index=True)
+    if "nombre" in t.columns and t["nombre"].isna().all():
+        t = t.drop(columns="nombre")
+    return t[[c for c in COLUMNAS_LISTA if c in t.columns]]
 
 
 def precio_en(curva, demanda_mw):
@@ -362,14 +376,17 @@ def grafica(curva, demanda_mw=None, marginal_id=None, titulo_precio="CVG (USD/MW
            alt.Tooltip("mw:Q", title="MW disponibles", format=",.1f"),
            alt.Tooltip("precio:Q", title=titulo_precio, format=",.2f"),
            alt.Tooltip("x1:Q", title="MW acumulados", format=",.1f")]
-    if "nombre" in d.columns:
+    if "nombre" in d.columns and d["nombre"].notna().any():   # la versión anónima (HID-01…) no trae nombres
         tip.insert(1, alt.Tooltip("nombre:N", title="Central"))
     tip += [alt.Tooltip(f"{k}:N", title=k.capitalize()) for k in (contexto or {})]
     esc_x = alt.Scale(zero=True, nice=False, domain=list(dominio_x)) if dominio_x else alt.Scale(zero=True, nice=False)
     esc_y = alt.Scale(domain=list(dominio_y)) if dominio_y else alt.Undefined
     # Eje X desplazado hacia abajo para dejar sitio a la franja de tecnología entre el área de precios y el eje.
     x = alt.X("x0:Q", title="MW acumulados", scale=esc_x, axis=alt.Axis(offset=16))
-    color = alt.Color("tecnologia:N", title="Tecnología", legend=alt.Legend(orient="bottom"))
+    presentes = sorted(d["tecnologia"].unique())
+    rango = [COLORES_TECNOLOGIA.get(t, COLORES_TECNOLOGIA[TECNOLOGIA_DESCONOCIDA]) for t in presentes]
+    color = alt.Color("tecnologia:N", title="Tecnología", legend=alt.Legend(orient="bottom"),
+                      scale=alt.Scale(domain=presentes, range=rango))
     capas = [alt.Chart(d).mark_rect(opacity=.85, clip=True).encode(
         x=x, x2="x1:Q", y=alt.Y("base:Q", title=titulo_precio, scale=esc_y), y2="precio:Q", color=color, tooltip=tip,
         stroke=alt.condition("datum.marginal", alt.value("#FFFFFF"), alt.value("#1b1b1b")),
