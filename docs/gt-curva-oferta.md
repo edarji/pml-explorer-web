@@ -1,4 +1,4 @@
-# GT v0.2 · Curva de oferta real AMM (Marimekko) — contrato borrador `gt-oferta-0`
+# GT v0.2 · Curva de oferta real AMM (Marimekko) — contrato borrador `gt-oferta-1`
 
 Estado: **borrador, no conectado.** Ninguna fuente del AMM alimenta esta vista en el repositorio ni en producción.
 El paquete público `gt-1` no cambia. Coordinación en edarji/edarji.net#8.
@@ -15,8 +15,9 @@ fecha de operación de diciembre de 2026. En el repositorio no hay filas, valore
 | «Costos variables de centrales» (1) | Nemo, Planta, Potencia Disponible, Costo US$/MWh | ascendente por costo |
 | «Precio de mercado de central…» por banda de demanda (7) | las mismas + `FPNE` | ascendente por precio |
 
-- Bandas (hora GT de inicio): 00–05 mínima, 06–09 media, 10–12 máxima, 13–17 media, 18–20 máxima, 21–22 media,
-  23 mínima. Cubren las 24 horas sin traslape. Ver `gt_curva.BANDAS`.
+- Bandas (hora GT de inicio) en la muestra: 00–05 mínima, 06–09 media, 10–12 máxima, 13–17 media, 18–20 máxima,
+  21–22 media, 23 mínima. **No se fijan en código:** `gt_curva.bandas_de` las lee de la etiqueta de cada archivo
+  («…_HH:00_HH:59») por fecha × versión y rechaza (`EstructuraNoReconocida`) etiquetas ilegibles, huecos o traslapes.
 - En las 7 listas por banda, `precio = CVG ÷ FPNE` se cumple en 163/163 bloques de cada banda (FPNE = factor de
   pérdidas nodales; el precio queda referido al nodo). En la muestra, precio y CVG coinciden solo en los 26 bloques de costo 0.
 - La potencia disponible por banda difiere de la diaria en parte de los bloques: **la disponibilidad es por banda, no
@@ -39,36 +40,54 @@ fecha de operación de diciembre de 2026. En el repositorio no hay filas, valore
 despacho distinto. Es una sola observación: no se asume que la oferta nunca cambie entre versiones; por eso la vista
 selecciona versión explícitamente (orden por hora de emisión, igual que la conciliación del POE).
 
-## Contrato `gt-oferta-0` (privado)
+## Contrato `gt-oferta-1` (privado)
 
 Archivo local `gt/oferta/curva_oferta.parquet`, excluido por `.gitignore` (`gt/**`). Una fila por fecha × versión ×
-banda × bloque:
+banda × bloque. `gt_curva.leer_privado` rechaza un archivo sin todas las columnas:
 
 | columna | tipo | nota |
 |---|---|---|
 | fecha_operacion | date | día de operación |
 | version_id | str | WEB, V#, R#_HHMM (del nombre del archivo) |
 | emitido_ts | timestamp UTC | misma regla de emisión que el POE |
-| banda | str | etiqueta literal de la lista LDM |
-| id | str | Nemo |
+| banda | str | etiqueta literal de la lista LDM (de ella se leen las horas) |
+| id | str | Nemo; vacío = «id_ausente», nunca un bloque |
 | nombre | str | Planta generadora |
 | tecnologia | str | grupo de PROGRAMA (fila de tecnologías); «Desconocida» si el bloque no tiene columna |
 | mw_disponible | float | potencia disponible de la banda |
 | cvg_usd_mwh | float | costo variable de la lista base |
 | fpne | float | factor de la lista de banda |
 | precio_nodo_usd_mwh | float | precio de la lista de banda |
+| tipo_bloque | str | `generacion_nacional`, `oferta_comercial`, `interconexion`, `indeterminado` (ver abajo) |
+| fuente_clasificacion | str | evidencia de la clasificación (columna de PROGRAMA, tabla de interconexiones…) |
+| agregado_de | str | id LDM del agregado al que pertenece una unidad; vacío si no aplica |
+| carga_parcial | bool | la central tiene tramos de carga parcial que esta versión no modela |
 
-## Construcción (`gt_curva.construir_curva`)
+## Clasificación de bloques (P0, revisión del 2026-12-04)
 
-Altura por defecto = CVG declarado (especificación de #8); el precio referido al nodo es lectura alternativa.
-Orden por precio ascendente y empates por id; ancho = MW; MW = 0 sin banda; faltantes y MW negativos excluidos con
-motivo, nunca imputados; precios negativos admitidos. Invariante: suma de MW de la lista = ancho total dibujado.
-`precio_en` es una lectura de la curva, **no el POE oficial** (restricciones, intercambios y carga parcial no
-modelados).
+`gt_curva.clasificar` asigna el tipo con evidencia de la propia fuente; nada se infiere por omisión:
 
-La lista (`gt_curva.lista`) conserva los bloques excluidos con su motivo; `resumen` separa MW a costo 0, bloques sin
-MW, faltantes y MW inválidos. `vigente` elige la versión de mayor emisión al corte. Bajo el eje X, una franja fuera
-de la escala de precios identifica la tecnología, de modo que los bloques a costo 0 conservan ancho y tooltip.
+| tipo | evidencia |
+|---|---|
+| generacion_nacional | el id tiene columna de unidad en `PROGRAMA`, o es un agregado de central cuyas unidades están todas en `PROGRAMA` y ninguna aparece también como bloque LDM |
+| interconexion | el id está en la tabla de interconexiones de la hoja |
+| oferta_comercial | el id está identificado en la fuente como oferta de un agente sin unidad en `PROGRAMA` |
+| indeterminado | sin evidencia, evidencia contradictoria, o agregado cuyas unidades también son bloques LDM |
+
+Ser agente **no** equivale a importación. Un tipo desconocido en el archivo se trata como `indeterminado`.
+
+**Alcance** (`construir_curva(..., alcance=)`): la vista predeterminada «Parque nacional» dibuja solo
+`generacion_nacional`. «Lista LDM completa» dibuja los cuatro tipos y se rotula como **no** MW físicos. Lo que queda
+fuera se lista aparte con motivo `fuera_de_alcance`, su tipo y sus MW. La oferta comercial se incorporará al parque
+nacional solo si se documenta un vínculo inequívoco con generación nacional sin duplicar capacidad.
+
+**Doble conteo:** si un agregado es elegible (dibujado, o con MW pero sin costo), sus unidades (`agregado_de`) se
+excluyen con motivo `incluida_en_agregado`. Si el agregado no es elegible (por ejemplo 0 MW), cuentan sus unidades.
+Nunca se suman ambos, en ninguno de los dos alcances.
+
+**Carga parcial:** en esta primera entrega privada las 4 centrales con tramos se dibujan con su CVG base y su MW
+total una sola vez (no por tramo) y el resumen las declara. Modelar tramos ΔMW requiere acreditar antes que los
+rangos son costos marginales incrementales.
 
 ## Activación
 
@@ -78,6 +97,7 @@ las dos existe, así que la vista no aparece. No hay conexión a `gt_publicar` n
 ## Pendiente de validar antes de habilitar
 
 1. Permiso de redistribución de este dataset (la opción A de #9 cubre solo el POE derivado).
-2. Más fechas y redespachos (R#) para confirmar estabilidad de estructura y cambios entre versiones.
-3. Tratamiento de interconexiones y tramos de carga parcial.
+2. Parser privado (desconectado del publicador) que produzca `gt-oferta-1` con la clasificación; prueba real con más
+   días y al menos un R# con cambio de disponibilidad, conciliación nacional y diferencias LDM/PROGRAMA (en privado).
+3. Tramos de carga parcial: auditar si son costos incrementales antes de modelarlos.
 4. Formato .xls histórico (antes de 2019-06), si se requiere historia.

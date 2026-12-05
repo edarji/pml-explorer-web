@@ -8,53 +8,139 @@ de entorno explícita (ver `disponible`). Sin esa fuente, esto se prueba únicam
 Reglas de construcción:
 - Cada oferta es un bloque (id, MW disponibles, precio USD/MWh). Ancho = MW, alto = precio.
 - Orden: precio ascendente; empates por id ascendente (determinista, sin depender del orden del archivo).
-- MW = 0 no dibuja banda (queda en `excluidas` con motivo «sin_mw»).
-- MW o precio faltante: se excluye con motivo «faltante». Nunca se imputa ni se interpola.
-- MW negativo: dato inválido, se excluye con motivo «mw_negativo». Precios negativos sí se aceptan y ordenan.
+- Alcance (contrato gt-oferta-1): cada bloque trae `tipo_bloque`. La vista predeterminada («nacional») dibuja solo
+  generación nacional física; oferta comercial, interconexión e indeterminados quedan aparte con su motivo y sus MW.
+  Una unidad cuyo agregado ya está en la curva se excluye («incluida_en_agregado»): nunca se suman ambos.
+- MW = 0 no dibuja banda (motivo «sin_mw»). MW faltante: «faltante». MW conocido sin costo: «sin_costo».
+  MW negativo: «mw_negativo». Id vacío: «id_ausente». Nunca se imputa ni se interpola. Precios negativos sí se aceptan.
 - La suma de MW de la lista es igual al ancho total dibujado (invariante probado).
+- Las horas de cada banda se leen de su etiqueta en el archivo; una estructura que no cubra 0–23 se rechaza.
 """
 import math
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
 import pandas as pd
 
-VERSION_CONTRATO = "gt-oferta-0"
+VERSION_CONTRATO = "gt-oferta-1"
 ARCHIVO_PRIVADO = Path(__file__).resolve().parent / "gt" / "oferta" / "curva_oferta.parquet"  # ignorado por git
 VARIABLE_ACTIVACION = "GT_CURVA_OFERTA"
 
-# Bandas de demanda de la hoja LDM (hora de inicio GT, UTC−6). Cubren 0–23 sin huecos ni traslapes.
-BANDAS = (
-    ("DEMANDA MÍNIMA_00:00_05:59", range(0, 6)),
-    ("DEMANDA MEDIA_06:00_09:59", range(6, 10)),
-    ("DEMANDA MÁXIMA_10:00_12:59", range(10, 13)),
-    ("DEMANDA MEDIA_13:00_17:59", range(13, 18)),
-    ("DEMANDA MÁXIMA_18:00_20:59", range(18, 21)),
-    ("DEMANDA MEDIA_21:00_22:59", range(21, 23)),
-    ("DEMANDA MINIMA_23:00_23:59", range(23, 24)),
-)
 COLUMNAS_OFERTA = ("fecha_operacion", "version_id", "emitido_ts", "banda", "id", "nombre", "tecnologia",
-                   "mw_disponible", "cvg_usd_mwh", "fpne", "precio_nodo_usd_mwh")
+                   "mw_disponible", "cvg_usd_mwh", "fpne", "precio_nodo_usd_mwh",
+                   "tipo_bloque", "fuente_clasificacion", "agregado_de", "carga_parcial")
 # Especificación (#8): altura = CVG registrado. El precio referido al nodo queda como lectura alternativa.
 PRECIOS = {"cvg_usd_mwh": "CVG declarado (USD/MWh)", "precio_nodo_usd_mwh": "Precio referido al nodo (CVG ÷ FPNE)"}
 TECNOLOGIA_DESCONOCIDA = "Desconocida"
 
+# ------------------------------------------------------------------ clasificación de bloques (P0)
 
-def banda_de_hora(hora):
-    """Banda de demanda LDM para una hora de inicio GT 0–23."""
+GENERACION_NACIONAL = "generacion_nacional"
+OFERTA_COMERCIAL = "oferta_comercial"
+INTERCONEXION = "interconexion"
+INDETERMINADO = "indeterminado"
+TIPOS = (GENERACION_NACIONAL, OFERTA_COMERCIAL, INTERCONEXION, INDETERMINADO)
+ALCANCES = {
+    "nacional": (GENERACION_NACIONAL,),
+    "ldm_completa": TIPOS,
+}
+ETIQUETA_ALCANCE = {
+    "nacional": "Parque nacional (generación física)",
+    "ldm_completa": "Lista LDM completa (incluye oferta comercial e interconexión: no son MW físicos)",
+}
+
+
+def clasificar(ids, unidades_programa, interconexiones=(), agregados=None, agentes=()):
+    """Tipo de cada identificador LDM, trazable a la evidencia de la fuente. Pura; no lee archivos.
+
+    - `unidades_programa`: códigos de unidad de generación con columna en la hoja PROGRAMA.
+    - `interconexiones`: ids de la tabla de interconexiones (o nodos de interconexión) de la misma hoja.
+    - `agregados`: {id LDM: códigos de sus unidades en PROGRAMA} para centrales que LDM lista como un solo bloque.
+    - `agentes`: ids identificados en la fuente como oferta de un agente sin unidad física propia.
+
+    Nada se infiere por omisión: un id sin evidencia, o con evidencia contradictoria, queda «indeterminado».
+    Ser agente no implica importación. Un agregado cuyas unidades también aparecen como bloque LDM queda
+    indeterminado (contarlo sumaría dos veces la misma capacidad).
+    """
+    unidades, inter, ag = set(map(str, unidades_programa)), set(map(str, interconexiones)), set(map(str, agentes))
+    agregados = {str(k): tuple(map(str, v)) for k, v in (agregados or {}).items()}
+    ids = [str(i) for i in ids]
+    en_ldm = set(ids)
+    filas = []
+    for i in ids:
+        evid = [n for n, ok in (("interconexion", i in inter), ("programa", i in unidades),
+                                ("agregado", i in agregados), ("agente", i in ag)) if ok]
+        hijas = agregados.get(i, ())
+        if len(evid) > 1:
+            tipo, fuente = INDETERMINADO, "evidencia contradictoria: " + "+".join(evid)
+        elif evid == ["interconexion"]:
+            tipo, fuente = INTERCONEXION, "LDM: tabla de interconexiones"
+        elif evid == ["programa"]:
+            tipo, fuente = GENERACION_NACIONAL, "PROGRAMA: columna de unidad"
+        elif evid == ["agregado"]:
+            if not hijas or not set(hijas) <= unidades:
+                tipo, fuente = INDETERMINADO, "agregado sin unidades verificadas en PROGRAMA"
+            elif set(hijas) & en_ldm:
+                tipo, fuente = INDETERMINADO, "agregado con unidades también listadas en LDM (doble conteo)"
+            else:
+                tipo, fuente = GENERACION_NACIONAL, f"PROGRAMA: agregado de {len(hijas)} unidades"
+        elif evid == ["agente"]:
+            tipo, fuente = OFERTA_COMERCIAL, "oferta de agente sin unidad en PROGRAMA"
+        else:
+            tipo, fuente = INDETERMINADO, "sin evidencia en la fuente"
+        filas.append({"id": i, "tipo_bloque": tipo, "fuente_clasificacion": fuente})
+    return pd.DataFrame(filas, columns=["id", "tipo_bloque", "fuente_clasificacion"])
+
+
+# ------------------------------------------------------------------ bandas leídas del archivo
+
+_HORAS_BANDA = re.compile(r"_(\d{2}):00_(\d{2}):59\s*$")
+
+
+class EstructuraNoReconocida(ValueError):
+    """La fuente cambió de estructura (bandas, columnas): se rechaza en lugar de adivinar."""
+
+
+def bandas_de(etiquetas):
+    """[(etiqueta, range de horas GT)] a partir de las etiquetas LDM («…_HH:00_HH:59»), en orden de hora.
+
+    Rechaza (EstructuraNoReconocida) etiquetas sin horas legibles, huecos o traslapes: deben cubrir 0–23 una vez.
+    """
+    bandas = []
+    for e in sorted(set(map(str, etiquetas))):
+        m = _HORAS_BANDA.search(e)
+        if not m:
+            raise EstructuraNoReconocida(f"banda sin horas legibles: {e!r}")
+        ini, fin = int(m.group(1)), int(m.group(2))
+        if not 0 <= ini <= fin <= 23:
+            raise EstructuraNoReconocida(f"banda con horas inválidas: {e!r}")
+        bandas.append((e, range(ini, fin + 1)))
+    bandas.sort(key=lambda b: b[1].start)
+    horas = [h for _, r in bandas for h in r]
+    if sorted(horas) != list(range(24)):
+        raise EstructuraNoReconocida("las bandas no cubren 0–23 sin huecos ni traslapes: "
+                                     + ", ".join(f"{e} ({r.start}–{r.stop - 1})" for e, r in bandas))
+    return bandas
+
+
+def banda_de_hora(hora, bandas):
+    """Banda de demanda (de `bandas_de`) para una hora de inicio GT 0–23."""
     if not isinstance(hora, int) or isinstance(hora, bool) or not 0 <= hora <= 23:
         raise ValueError(f"hora fuera de 0–23: {hora!r}")
-    for nombre, horas in BANDAS:
+    for nombre, horas in bandas:
         if hora in horas:
             return nombre
-    raise AssertionError("BANDAS no cubre todas las horas")  # pragma: no cover
+    raise EstructuraNoReconocida(f"ninguna banda cubre la hora {hora}")
 
+
+# ------------------------------------------------------------------ curva
 
 @dataclass(frozen=True)
 class Curva:
     bloques: pd.DataFrame   # id, mw, precio, x0, x1 (+ columnas extra de entrada), en orden de mérito
-    excluidas: pd.DataFrame  # id, mw, precio, motivo
+    excluidas: pd.DataFrame  # id, mw, precio, motivo (+ tipo_bloque si la entrada lo trae)
 
     @property
     def mw_total(self):
@@ -69,25 +155,54 @@ def _numero(v):
     return x if math.isfinite(x) else math.nan
 
 
-def construir_curva(ofertas, mw="mw", precio="precio", ident="id"):
-    """Curva escalonada a partir de ofertas (DataFrame con id, MW y precio). Pura y determinista."""
+def _id_texto(v):
+    if v is None or (isinstance(v, float) and math.isnan(v)) or v is pd.NA:
+        return pd.NA
+    s = str(v).strip()
+    return s if s else pd.NA
+
+
+def construir_curva(ofertas, mw="mw", precio="precio", ident="id", alcance=None):
+    """Curva escalonada a partir de ofertas (DataFrame con id, MW y precio). Pura y determinista.
+
+    Con `alcance` (clave de ALCANCES) la entrada debe traer `tipo_bloque`; los tipos fuera del alcance se excluyen
+    con motivo «fuera_de_alcance» y conservan su tipo. Sin `alcance` no se filtra (datos sintéticos y pruebas).
+    """
     faltan = [c for c in (ident, mw, precio) if c not in ofertas.columns]
+    if alcance is not None:
+        if alcance not in ALCANCES:
+            raise ValueError(f"alcance desconocido: {alcance!r}")
+        if "tipo_bloque" not in ofertas.columns:
+            faltan.append("tipo_bloque")
     if faltan:
         raise KeyError(f"faltan columnas: {faltan}")
     d = ofertas.copy()
     d = d.rename(columns={ident: "id", mw: "mw", precio: "precio"})
-    d["id"] = d["id"].astype(str)
+    d["id"] = d["id"].map(_id_texto).astype("object")
     d["mw"] = d["mw"].map(_numero)
     d["precio"] = d["precio"].map(_numero)
-    if d["id"].duplicated().any():
-        raise ValueError(f"ids duplicados: {sorted(d.loc[d['id'].duplicated(), 'id'].unique())}")
+    con_id = d["id"].notna()
+    dup = d.loc[con_id, "id"]
+    if dup.duplicated().any():
+        raise ValueError(f"ids duplicados: {sorted(dup[dup.duplicated()].unique())}")
+    if "tipo_bloque" in d.columns:
+        d["tipo_bloque"] = d["tipo_bloque"].where(d["tipo_bloque"].isin(TIPOS), INDETERMINADO)
 
     motivo = pd.Series(pd.NA, index=d.index, dtype="object")
-    motivo[d["mw"].isna() | d["precio"].isna()] = "faltante"
+    motivo[~con_id] = "id_ausente"
+    if alcance is not None:
+        motivo[motivo.isna() & ~d["tipo_bloque"].isin(ALCANCES[alcance])] = "fuera_de_alcance"
+    motivo[motivo.isna() & d["mw"].isna()] = "faltante"
     motivo[motivo.isna() & (d["mw"] < 0)] = "mw_negativo"
     motivo[motivo.isna() & (d["mw"] == 0)] = "sin_mw"
-    excl = d[motivo.notna()].assign(motivo=motivo[motivo.notna()])[["id", "mw", "precio", "motivo"]]
-    excl = excl.sort_values("id", kind="mergesort").reset_index(drop=True)
+    motivo[motivo.isna() & d["precio"].isna()] = "sin_costo"
+    if "agregado_de" in d.columns:  # una unidad cuyo agregado ya se dibuja no vuelve a sumar su capacidad
+        padres = set(d.loc[motivo.isna() | (motivo == "sin_costo"), "id"])  # elegibles, dibujados o no
+        hija = d["agregado_de"].map(_id_texto).isin(padres)
+        motivo[(motivo.isna() | (motivo == "sin_costo")) & hija] = "incluida_en_agregado"
+    cols_e = ["id", "mw", "precio", "motivo"] + (["tipo_bloque"] if "tipo_bloque" in d.columns else [])
+    excl = d[motivo.notna()].assign(motivo=motivo[motivo.notna()])[cols_e]
+    excl = excl.sort_values(["motivo", "id"], kind="mergesort", na_position="last").reset_index(drop=True)
 
     b = d[motivo.isna()].sort_values(["precio", "id"], kind="mergesort").reset_index(drop=True)
     b["x1"] = b["mw"].cumsum()
@@ -96,15 +211,37 @@ def construir_curva(ofertas, mw="mw", precio="precio", ident="id"):
     return Curva(b[orden + [c for c in b.columns if c not in orden]], excl)
 
 
+def _mw(serie):
+    return float(serie.fillna(0).clip(lower=0).sum())
+
+
 def resumen(curva):
-    """Cobertura de la curva: MW totales, MW con costo 0, escalones (precio, mw) y descartes por motivo, por separado."""
+    """Cobertura de la curva, por separado: MW dibujados, MW conocidos sin costo, elegibles, fuera de alcance, motivos.
+
+    - mw_elegibles = MW válidos (> 0) dentro del alcance = mw_dibujados + mw_sin_costo.
+    - cobertura = mw_dibujados / mw_elegibles (None si no hay MW elegibles).
+    - fuera_de_alcance = {tipo: {"bloques", "mw"}}; motivos = {motivo: {"bloques", "mw"}} (MW faltantes cuentan 0).
+    - carga_parcial: bloques dibujados cuya central tiene tramos de carga parcial no modelados (si viene la columna).
+    """
     b, e = curva.bloques, curva.excluidas
     por_precio = b.groupby("precio", sort=True)["mw"].sum().reset_index()
-    motivos = e["motivo"].value_counts()
-    return {"mw_total": curva.mw_total, "mw_costo_cero": float(b.loc[b["precio"] == 0, "mw"].sum()),
+    motivos = {m: {"bloques": int(len(g)), "mw": _mw(g["mw"])} for m, g in e.groupby("motivo", sort=True)}
+    fuera = e[e["motivo"] == "fuera_de_alcance"]
+    por_tipo = ({t: {"bloques": int(len(g)), "mw": _mw(g["mw"])} for t, g in fuera.groupby("tipo_bloque", sort=True)}
+                if "tipo_bloque" in fuera.columns else {})
+    mw_sin_costo = motivos.get("sin_costo", {}).get("mw", 0.0)
+    elegibles = curva.mw_total + mw_sin_costo
+    parcial = b[b["carga_parcial"].fillna(False).astype(bool)] if "carga_parcial" in b.columns else b.iloc[0:0]
+    cuenta = lambda m: motivos.get(m, {}).get("bloques", 0)  # noqa: E731
+    return {"mw_total": curva.mw_total, "mw_dibujados": curva.mw_total, "mw_sin_costo": mw_sin_costo,
+            "mw_elegibles": elegibles, "cobertura": (curva.mw_total / elegibles) if elegibles > 0 else None,
+            "mw_costo_cero": float(b.loc[b["precio"] == 0, "mw"].sum()),
             "bloques": int(len(b)), "excluidas": int(len(e)),
-            "sin_mw": int(motivos.get("sin_mw", 0)), "faltantes": int(motivos.get("faltante", 0)),
-            "mw_negativo": int(motivos.get("mw_negativo", 0)),
+            "sin_mw": cuenta("sin_mw"), "faltantes": cuenta("faltante"), "sin_costo": cuenta("sin_costo"),
+            "mw_negativo": cuenta("mw_negativo"), "id_ausente": cuenta("id_ausente"),
+            "incluida_en_agregado": cuenta("incluida_en_agregado"),
+            "fuera_de_alcance": por_tipo, "motivos": motivos,
+            "carga_parcial": {"bloques": int(len(parcial)), "mw": _mw(parcial["mw"])},
             "por_precio": list(map(tuple, por_precio.itertuples(index=False, name=None)))}
 
 
@@ -130,12 +267,38 @@ def precio_en(curva, demanda_mw):
     return float(cubre.iloc[0]["precio"])
 
 
+# ------------------------------------------------------------------ comparación de versiones
+
+def comparar(base, revisada):
+    """Dos curvas de la misma fecha, banda, altura y alcance (cada una de una sola versión).
+
+    Devuelve el dominio común (X de 0 al mayor total de MW; Y que contiene ambas alturas y el 0), el ΔMW por nivel
+    de precio (revisada − base, niveles de cualquiera de las dos) y el ΔMW total. Sin porcentajes ni reescalas.
+    """
+    niveles = (pd.DataFrame(resumen(base)["por_precio"], columns=["precio", "mw_base"])
+               .merge(pd.DataFrame(resumen(revisada)["por_precio"], columns=["precio", "mw_revisada"]),
+                      on="precio", how="outer").fillna({"mw_base": 0.0, "mw_revisada": 0.0})
+               .sort_values("precio", kind="mergesort").reset_index(drop=True))
+    niveles["delta_mw"] = niveles["mw_revisada"] - niveles["mw_base"]
+    precios = pd.concat([base.bloques["precio"], revisada.bloques["precio"]])
+    y = (min(0.0, float(precios.min())), max(0.0, float(precios.max()))) if len(precios) else (0.0, 1.0)
+    return {"dominio_x": (0.0, max(base.mw_total, revisada.mw_total)), "dominio_y": y, "niveles": niveles,
+            "delta_total": revisada.mw_total - base.mw_total}
+
+
+# ------------------------------------------------------------------ selección y fuente privada
+
+def bandas_version(ofertas, fecha, version_id):
+    """Bandas de una fecha y versión, leídas de sus etiquetas (cada archivo trae las suyas)."""
+    f = ofertas[(ofertas["fecha_operacion"] == fecha) & (ofertas["version_id"] == version_id)]
+    return bandas_de(f["banda"].unique())
+
+
 def seleccionar(ofertas, fecha, hora, version_id):
-    """Ofertas de una fecha de operación, versión y hora GT (vía su banda). No mezcla versiones."""
-    banda = banda_de_hora(hora)
-    f = ofertas[(ofertas["fecha_operacion"] == fecha) & (ofertas["version_id"] == version_id)
-                & (ofertas["banda"] == banda)]
-    return f
+    """Ofertas de una fecha de operación, versión y hora GT (vía su banda, leída del archivo). No mezcla versiones."""
+    banda = banda_de_hora(hora, bandas_version(ofertas, fecha, version_id))
+    return ofertas[(ofertas["fecha_operacion"] == fecha) & (ofertas["version_id"] == version_id)
+                   & (ofertas["banda"] == banda)]
 
 
 def versiones(ofertas, fecha):
@@ -152,18 +315,38 @@ def vigente(ofertas, fecha, corte_ts):
     return v.sort_values(["emitido_ts", "version_id"]).iloc[-1]["version_id"]
 
 
-def disponible(entorno=None, archivo=ARCHIVO_PRIVADO):
+def huella(archivo=None):
+    """Clave de caché del archivo privado: cambia si el archivo se reescribe (mtime en ns y tamaño)."""
+    s = Path(archivo or ARCHIVO_PRIVADO).stat()
+    return f"{s.st_mtime_ns}-{s.st_size}"
+
+
+def leer_privado(archivo=None):
+    """Lee el archivo privado gt-oferta-1 y rechaza una estructura distinta (columnas faltantes)."""
+    t = pd.read_parquet(archivo or ARCHIVO_PRIVADO)
+    faltan = [c for c in COLUMNAS_OFERTA if c not in t.columns]
+    if faltan:
+        raise EstructuraNoReconocida(f"el archivo no cumple {VERSION_CONTRATO}; faltan columnas: {faltan}")
+    return t
+
+
+def disponible(entorno=None, archivo=None):
     """La vista solo se activa con la variable explícita y el archivo privado local. En producción: False."""
     entorno = os.environ if entorno is None else entorno
-    return entorno.get(VARIABLE_ACTIVACION) == "1" and Path(archivo).is_file()
+    return entorno.get(VARIABLE_ACTIVACION) == "1" and Path(archivo or ARCHIVO_PRIVADO).is_file()
 
 
-def grafica(curva, demanda_mw=None, marginal_id=None, titulo_precio="CVG (USD/MWh)", contexto=None):
+# ------------------------------------------------------------------ gráfica
+
+def grafica(curva, demanda_mw=None, marginal_id=None, titulo_precio="CVG (USD/MWh)", contexto=None,
+            dominio_x=None, dominio_y=None, alto=460):
     """Marimekko: rectángulo por bloque de x0 a x1 (MW acumulados, eje lineal) y de 0 al precio (negativos bajo cero).
 
     Bajo el eje, una franja fuera de la escala de precios identifica la tecnología de cada bloque, para que los de
     costo 0 (altura exactamente 0, sin altura ficticia) sigan visibles y con tooltip. `contexto` agrega al tooltip
     banda, versión y fuente. La línea de demanda es opcional; la unidad marginal oficial se resalta si se indica.
+    `dominio_x` / `dominio_y` fijan escalas comunes al comparar versiones. `alto` es el total de la figura (Streamlit
+    ajusta el área de precios dentro de él, descontando ejes y leyenda).
     """
     import altair as alt
 
@@ -182,15 +365,20 @@ def grafica(curva, demanda_mw=None, marginal_id=None, titulo_precio="CVG (USD/MW
     if "nombre" in d.columns:
         tip.insert(1, alt.Tooltip("nombre:N", title="Central"))
     tip += [alt.Tooltip(f"{k}:N", title=k.capitalize()) for k in (contexto or {})]
-    x = alt.X("x0:Q", title="MW acumulados", scale=alt.Scale(zero=True, nice=False))
+    esc_x = alt.Scale(zero=True, nice=False, domain=list(dominio_x)) if dominio_x else alt.Scale(zero=True, nice=False)
+    esc_y = alt.Scale(domain=list(dominio_y)) if dominio_y else alt.Undefined
+    # Eje X desplazado hacia abajo para dejar sitio a la franja de tecnología entre el área de precios y el eje.
+    x = alt.X("x0:Q", title="MW acumulados", scale=esc_x, axis=alt.Axis(offset=16))
     color = alt.Color("tecnologia:N", title="Tecnología", legend=alt.Legend(orient="bottom"))
-    capas = [alt.Chart(d).mark_rect(opacity=.85).encode(
-        x=x, x2="x1:Q", y=alt.Y("base:Q", title=titulo_precio), y2="precio:Q", color=color, tooltip=tip,
+    capas = [alt.Chart(d).mark_rect(opacity=.85, clip=True).encode(
+        x=x, x2="x1:Q", y=alt.Y("base:Q", title=titulo_precio, scale=esc_y), y2="precio:Q", color=color, tooltip=tip,
         stroke=alt.condition("datum.marginal", alt.value("#FFFFFF"), alt.value("#1b1b1b")),
-        strokeWidth=alt.condition("datum.marginal", alt.value(2), alt.value(.5)))]
+        strokeWidth=alt.condition("datum.marginal", alt.value(2), alt.value(.5))),
+        # Franja fuera de la escala de precios (en píxeles bajo el área): bloques a costo 0 visibles y con tooltip.
+        alt.Chart(d).mark_rect().encode(x=x, x2="x1:Q", y=alt.value({"expr": "height + 3"}),
+                                         y2=alt.value({"expr": "height + 13"}), color=color,
+                                         tooltip=tip)]
     if demanda_mw is not None:
         capas.append(alt.Chart(pd.DataFrame({"x0": [demanda_mw]})).mark_rule(strokeDash=[4, 3]).encode(x="x0:Q"))
-    curva_alt = alt.layer(*capas).properties(height=320)
-    franja = alt.Chart(d).mark_rect().encode(x=alt.X("x0:Q", title=None, axis=None), x2="x1:Q", color=color,
-                                              tooltip=tip).properties(height=12)
-    return alt.vconcat(curva_alt, franja, spacing=2).resolve_scale(x="shared", color="shared")
+    # Una sola vista (no vconcat) para que el ancho «stretch» de Streamlit no desborde la tarjeta.
+    return alt.layer(*capas).properties(height=alto)

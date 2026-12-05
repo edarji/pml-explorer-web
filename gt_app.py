@@ -163,39 +163,96 @@ def grafica_perfil(p):
     return configurar(barras.properties(height=220))
 
 
-@st.cache_data(max_entries=2, show_spinner=False)
+@st.cache_data(max_entries=1, show_spinner=False)
+def leer_oferta(clave):
+    """Fuente privada gt-oferta-1. `clave` = huella (mtime/tamaño) del archivo: reescribirlo invalida la caché."""
+    return gcv.leer_privado()
+
+
+def curva_de(ofertas, fecha, hora, version, col_precio, alcance):
+    sel = gcv.seleccionar(ofertas, fecha, hora, version)
+    return sel, gcv.construir_curva(sel, mw="mw_disponible", precio=col_precio, alcance=alcance)
+
+
+def texto_cobertura(r):
+    """MW elegibles, dibujados, sin costo, cobertura y lo que queda fuera, con motivo. Sin valores por unidad."""
+    cob = "—" if r["cobertura"] is None else f"{r['cobertura']:.1%}"
+    fuera = "; ".join(f"{t.replace('_', ' ')}: {v['bloques']} bloques, {v['mw']:,.1f} MW"
+                      for t, v in r["fuera_de_alcance"].items()) or "ninguno"
+    otros = ", ".join(f"{v['bloques']} {m.replace('_', ' ')}" for m, v in r["motivos"].items()
+                      if m not in ("fuera_de_alcance", "sin_costo")) or "ninguno"
+    parcial = r["carga_parcial"]
+    return (f"MW elegibles {r['mw_elegibles']:,.1f} · dibujados {r['mw_dibujados']:,.1f} "
+            f"({r['mw_costo_cero']:,.1f} a costo 0) · **sin costo {r['mw_sin_costo']:,.1f} MW** "
+            f"({r['sin_costo']} bloques) · cobertura {cob} · fuera de alcance: {fuera} · otros descartes: {otros} · "
+            f"{parcial['bloques']} bloques ({parcial['mw']:,.1f} MW) con tramos de carga parcial no modelados "
+            "(se dibujan a CVG base). Nada se imputa.")
+
+
 def tarjeta_merito():
-    """Merit Order (Marimekko) sincronizada con fecha / hora GT / versión. Solo con la fuente privada local."""
-    ofertas = pd.read_parquet(gcv.ARCHIVO_PRIVADO)
+    """Merit Order (Marimekko) sincronizada con fecha / hora GT / versión. Solo con la fuente privada local.
+
+    Sin caché: tiene widgets. Lo único cacheado es la lectura del archivo (leer_oferta, por huella).
+    """
     with st.container(key="tarjeta_merito"):
         st.markdown("**Merit Order** · curva de oferta disponible por bloque (borrador, no validado)")
+        try:
+            ofertas = leer_oferta(gcv.huella())
+        except (gcv.EstructuraNoReconocida, OSError) as e:
+            st.error(f"La fuente privada de la curva no se pudo leer ({e}). No se muestra la curva.")
+            return
         fechas = sorted(ofertas["fecha_operacion"].unique())
-        c1, c2, c3, c4 = st.columns(4)
+        c1, c2, c3, c4, c5 = st.columns(5)
         fecha = c1.selectbox("Fecha de operación", fechas, index=len(fechas) - 1, key="mo_fecha")
         hora = c2.selectbox("Hora GT (inicio)", list(range(24)), index=19, key="mo_hora",
                             format_func=lambda h: f"{h:02d}:00")
         vers = gcv.versiones(ofertas, fecha)
         version = c3.selectbox("Versión (por emisión)", vers, index=len(vers) - 1, key="mo_version")
         col_precio = c4.selectbox("Altura", list(gcv.PRECIOS), format_func=gcv.PRECIOS.get, key="mo_precio")
-        sel = gcv.seleccionar(ofertas, fecha, hora, version)
-        curva = gcv.construir_curva(sel, mw="mw_disponible", precio=col_precio)
-        emitido = sel["emitido_ts"].max() if len(sel) else None
-        contexto = {"banda": gcv.banda_de_hora(hora), "version": version, "emitido": emitido,
-                    "fuente": "AMM · programa de despacho diario, hoja LDM"}
-        lista_col, graf_col = st.columns([1, 2.4], gap="large")
-        with graf_col:
-            st.altair_chart(configurar(gcv.grafica(curva, titulo_precio=gcv.PRECIOS[col_precio], contexto=contexto)),
-                            width="stretch")
-        with lista_col:
-            st.dataframe(gcv.lista(curva), hide_index=True, width="stretch", height=360)
-        r = gcv.resumen(curva)
-        st.caption(f"{contexto['banda']} · versión {version} emitida {emitido} · {r['bloques']} bloques, "
-                   f"{r['mw_total']:,.1f} MW ({r['mw_costo_cero']:,.1f} MW a costo 0) · descartados: {r['sin_mw']} "
-                   f"sin MW, {r['faltantes']} faltantes, {r['mw_negativo']} con MW inválido. Nada se imputa. La curva "
-                   "no reproduce el despacho (restricciones, mínimos, reservas, intercambios y carga parcial no "
-                   "modelados); importaciones no se suman al parque nacional.")
+        alcance = c5.selectbox("Alcance", list(gcv.ALCANCES), format_func=gcv.ETIQUETA_ALCANCE.get, key="mo_alcance")
+        comparar = len(vers) > 1 and st.toggle("Comparar con otra versión", key="mo_comparar")
+        try:
+            sel, curva = curva_de(ofertas, fecha, hora, version, col_precio, alcance)
+            if comparar:
+                otras = [v for v in vers if v != version]
+                base = st.selectbox("Versión base", otras, index=0, key="mo_base")
+                sel_b, curva_b = curva_de(ofertas, fecha, hora, base, col_precio, alcance)
+        except gcv.EstructuraNoReconocida as e:
+            st.error(f"Estructura de bandas no reconocida en esta versión ({e}). No se dibuja la curva.")
+            return
+        banda = sel["banda"].iloc[0] if len(sel) else "—"
+        rotulo = gcv.ETIQUETA_ALCANCE[alcance]
+        fuente = "AMM · programa de despacho diario, hoja LDM"
+        if not comparar:
+            contexto = {"banda": banda, "version": version, "emitido": sel["emitido_ts"].max() if len(sel) else None,
+                        "fuente": fuente}
+            lista_col, graf_col = st.columns([1, 2.4], gap="large")
+            with graf_col:
+                st.altair_chart(configurar(gcv.grafica(curva, titulo_precio=gcv.PRECIOS[col_precio],
+                                                       contexto=contexto)), width="stretch")
+            with lista_col:
+                st.dataframe(gcv.lista(curva), hide_index=True, width="stretch", height=360)
+            st.caption(f"{rotulo} · {banda} · versión {version} emitida {contexto['emitido']} · "
+                       + texto_cobertura(gcv.resumen(curva)))
+        else:
+            cmp_ = gcv.comparar(curva_b, curva)
+            for etiqueta, v, s_, c in (("Base", base, sel_b, curva_b), ("Revisada", version, sel, curva)):
+                contexto = {"banda": banda, "version": v, "emitido": s_["emitido_ts"].max() if len(s_) else None,
+                            "fuente": fuente}
+                st.markdown(f"**{etiqueta}** · versión {v} emitida {contexto['emitido']}")
+                st.altair_chart(configurar(gcv.grafica(c, titulo_precio=gcv.PRECIOS[col_precio], contexto=contexto,
+                                                       dominio_x=cmp_["dominio_x"], dominio_y=cmp_["dominio_y"],
+                                                       alto=380)), width="stretch")
+                st.caption(texto_cobertura(gcv.resumen(c)))
+            st.markdown(f"**ΔMW por nivel de precio** (revisada − base) · total {cmp_['delta_total']:+,.1f} MW · "
+                        f"{rotulo} · {banda}")
+            st.dataframe(cmp_["niveles"], hide_index=True, width="stretch", height=240)
+        st.caption("La curva no reproduce el despacho (restricciones, mínimos, reservas, intercambios y carga parcial "
+                   "no modelados). La vista «Parque nacional» no suma interconexión ni oferta comercial; la lista "
+                   "LDM completa no representa MW físicos.")
 
 
+@st.cache_data(max_entries=2, show_spinner=False)
 def cargar(clave):
     """Paquete validado. `clave` = huella de metadata.json + versión de app: una corrección invalida la caché."""
     return gd.leer(gd.GT_DIR)
