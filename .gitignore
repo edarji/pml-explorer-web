@@ -59,3 +59,6 @@ gt/**
 !gt/poe_diario.parquet
 !gt/poe_mensual.parquet
 !gt/metadata.json
+# GT v0.2 · curva de oferta, solo la versión anónima (etiquetas por tecnología) que publica pml-bot.
+!gt/oferta/
+!gt/oferta/curva_oferta.parquet

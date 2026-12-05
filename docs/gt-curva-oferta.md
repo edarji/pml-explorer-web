@@ -98,15 +98,16 @@ La versión que se publique **no lleva Nemo ni nombres** de planta o de agente. 
 - La tabla de equivalencias queda solo en privado (`data/gt/oferta/etiquetas.csv`). Una etiqueta asignada no cambia, y la numeración no sigue el orden alfabético del Nemo.
 - La app omite la columna y el tooltip de nombre cuando no hay nombres. Cada tecnología tiene un color fijo (Tableau 10).
 
-## Activación
+## Activación (encendida 2026-12-05, decisión de Eduardo: versión anónima)
 
-`gt_curva.disponible()` exige `GT_CURVA_OFERTA=1` **y** el archivo privado. En Streamlit Community Cloud ninguna de
-las dos existe, así que la vista no aparece. No hay conexión a `gt_publicar` ni al paquete `gt-1`.
+- `gt_curva.disponible()` muestra la vista cuando existe `gt/oferta/curva_oferta.parquet`. `GT_CURVA_OFERTA=0` la apaga.
+- El archivo lo publica a diario `gt_publicar.sh` (power-market-lab). Solo se copia la versión anónima, y el publicador
+  la valida con el lector público antes de hacer commit.
+- `leer_privado()` rechaza cualquier archivo con Nemo o nombres, salvo en modo local con `GT_CURVA_OFERTA=1`.
 
-## Pendiente de validar antes de habilitar
+## Pendiente
 
-1. Permiso de redistribución de este dataset (la opción A de #9 cubre solo el POE derivado).
-2. Parser privado (desconectado del publicador) que produzca `gt-oferta-1` con la clasificación; prueba real con más
-   días y al menos un R# con cambio de disponibilidad, conciliación nacional y diferencias LDM/PROGRAMA (en privado).
+1. Respuesta de la AMM sobre redistribución (la página con la tabla LDM es pública; el correo sigue pendiente de envío).
+2. El archivo WEB del 2026-12-04 trae la hoja LDM con fecha 2026-12-05: el parser lo rechaza. Revisar el manifiesto.
 3. Tramos de carga parcial: auditar si son costos incrementales antes de modelarlos.
 4. Formato .xls histórico (antes de 2019-06), si se requiere historia.

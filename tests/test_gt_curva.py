@@ -179,9 +179,12 @@ class BandasYVersiones(unittest.TestCase):
         self.assertEqual(gc.vigente(t, f, pd.Timestamp("2030-01-01T23:00Z")), "WEB")
         self.assertEqual(gc.vigente(t, f, pd.Timestamp("2030-01-02T03:00Z")), "V1")
 
-    def test_activacion_apagada_por_defecto(self):
-        self.assertFalse(gc.disponible(entorno={}))
+    def test_activacion_por_archivo(self):
+        self.assertFalse(gc.disponible(entorno={}, archivo="/no/existe.parquet"))
         self.assertFalse(gc.disponible(entorno={gc.VARIABLE_ACTIVACION: "1"}, archivo="/no/existe.parquet"))
+        with tempfile.NamedTemporaryFile(suffix=".parquet") as f:
+            self.assertTrue(gc.disponible(entorno={}, archivo=f.name))
+            self.assertFalse(gc.disponible(entorno={gc.VARIABLE_ACTIVACION: "0"}, archivo=f.name))
 
 
 class Clasificacion(unittest.TestCase):
@@ -392,10 +395,25 @@ class FuentePrivada(unittest.TestCase):
         shutil.rmtree(self.tmp)
 
     def test_lee_y_rechaza_otra_estructura(self):
-        self.assertEqual(len(gc.leer_privado(self.archivo)), 2 * 7 * 6)
+        local = {gc.VARIABLE_ACTIVACION: "1"}
+        self.assertEqual(len(gc.leer_privado(self.archivo, entorno=local)), 2 * 7 * 6)
         tabla_privada().drop(columns=["tipo_bloque"]).to_parquet(self.archivo, index=False)
         with self.assertRaises(gc.EstructuraNoReconocida):
-            gc.leer_privado(self.archivo)
+            gc.leer_privado(self.archivo, entorno=local)
+
+    def test_publica_solo_anonima(self):
+        with self.assertRaises(gc.EstructuraNoReconocida):   # trae «A», «B-1» y nombres: no es la versión anónima
+            gc.leer_privado(self.archivo, entorno={})
+        t = tabla_privada()
+        t["id"] = t["id"].map({"A": "HID-01", "B": "TER-07", "B-1": "TER-08", "C": "COM-01", "I": "INT-01",
+                               "S": "SOL-02"})
+        t["nombre"] = None
+        t.to_parquet(self.archivo, index=False)
+        self.assertTrue(gc.es_anonima(gc.leer_privado(self.archivo, entorno={})))
+        t.loc[0, "nombre"] = "CENTRAL REAL"
+        t.to_parquet(self.archivo, index=False)
+        with self.assertRaises(gc.EstructuraNoReconocida):
+            gc.leer_privado(self.archivo, entorno={})
 
     def test_huella_cambia_al_reescribir(self):
         antes = gc.huella(self.archivo)
@@ -460,6 +478,34 @@ class AppCurva(unittest.TestCase):
         self.assertEqual(len(merito), 2)   # base y revisada, con el mismo dominio X (0 → mayor total) y Y
         dominios = [sp["layer"][0]["encoding"]["x"]["scale"]["domain"] for sp in merito]
         self.assertEqual(dominios, [[0.0, 270.0], [0.0, 270.0]])   # WEB 240, V1 270 en LDM completa
+
+
+@unittest.skipUnless(HAY_ST, "requiere streamlit y pyarrow")
+class AppPublica(AppCurva):
+    """Sin GT_CURVA_OFERTA: la app pública muestra solo la versión anónima y rechaza un archivo con nombres."""
+
+    def setUp(self):
+        super().setUp()
+        self.parches[2].stop()
+        self.parches[2] = mock.patch.dict(os.environ, {}, clear=False)
+        self.parches[2].start()
+        os.environ.pop(gc.VARIABLE_ACTIVACION, None)
+
+    def test_recorrido(self):
+        at = AppTest.from_file(str(RAIZ / "gt_app.py"), default_timeout=30).run()
+        self.assertFalse(at.exception)
+        self.assertTrue(any("versión anónima" in e.value for e in at.error))   # el sintético trae nombres
+        t = tabla_privada()
+        t["id"] = "OTR-" + t.groupby("id").ngroup().add(1).astype(str).str.zfill(2)
+        t["nombre"] = None
+        t["agregado_de"] = None
+        t.to_parquet(self.tmp / "curva_oferta.parquet", index=False)
+        import streamlit as st
+        st.cache_data.clear()
+        at = AppTest.from_file(str(RAIZ / "gt_app.py"), default_timeout=30).run()
+        self.assertFalse(at.exception)
+        self.assertFalse(at.error)
+        self.assertIn("etiquetas anónimas", self.captions(at))
 
 
 if __name__ == "__main__":

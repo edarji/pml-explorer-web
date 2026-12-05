@@ -23,7 +23,7 @@ import gt_datos as gd
 import gt_ticker as gtk
 import rangos
 
-VERSION_APP = "v0.1 beta"
+VERSION_APP = "v0.2 beta"
 RAIZ = Path(__file__).resolve().parent
 ASSETS = RAIZ / "assets"
 SITIO_MERCADOS = "https://edarji.net/mercados/"
@@ -195,7 +195,7 @@ def tarjeta_merito():
     Sin caché: tiene widgets. Lo único cacheado es la lectura del archivo (leer_oferta, por huella).
     """
     with st.container(key="tarjeta_merito"):
-        st.markdown("**Merit Order** · curva de oferta disponible por bloque (borrador, no validado)")
+        st.markdown("**Merit Order** · curva de oferta disponible por bloque · beta")
         try:
             ofertas = leer_oferta(gcv.huella())
         except (gcv.EstructuraNoReconocida, OSError) as e:
@@ -223,6 +223,7 @@ def tarjeta_merito():
         banda = sel["banda"].iloc[0] if len(sel) else "—"
         rotulo = gcv.ETIQUETA_ALCANCE[alcance]
         fuente = "AMM · programa de despacho diario, hoja LDM"
+        anonima = gcv.es_anonima(ofertas)
         if not comparar:
             contexto = {"banda": banda, "version": version, "emitido": sel["emitido_ts"].max() if len(sel) else None,
                         "fuente": fuente}
@@ -251,7 +252,9 @@ def tarjeta_merito():
             st.markdown(f"**ΔMW por nivel de precio** (revisada − base) · total {cmp_['delta_total']:+,.1f} MW · "
                         f"{rotulo} · {banda}")
             st.dataframe(cmp_["niveles"], hide_index=True, width="stretch", height=240)
-        st.caption("La curva no reproduce el despacho (restricciones, mínimos, reservas, intercambios y carga parcial "
+        st.caption(("Fuente: AMM, programa de despacho diario y sus versiones (hoja LDM), datos públicos preliminares. "
+                    "Centrales y agentes con etiquetas anónimas por tecnología. " if anonima else
+                    "Modo local con nombres (archivo privado). ") + "La curva no reproduce el despacho (restricciones, mínimos, reservas, intercambios y carga parcial "
                    "no modelados). La vista «Parque nacional» no suma interconexión ni oferta comercial; la lista "
                    "LDM completa no representa MW físicos.")
 
@@ -428,7 +431,7 @@ with st.container(key="tarjeta_curvas"):
                                     "pct_horas": st.column_config.ProgressColumn("% horas", format="%.1f%%",
                                                                                  min_value=0, max_value=100)})
 
-if gcv.disponible():  # GT v0.2 borrador: apagado en producción (variable explícita + archivo privado local)
+if gcv.disponible():  # GT v0.2: aparece con gt/oferta/curva_oferta.parquet (versión anónima); GT_CURVA_OFERTA=0 la apaga
     tarjeta_merito()
 
 with st.expander("Tabla de la gráfica"):

@@ -3,7 +3,9 @@
 Borrador (edarji/edarji.net#8). Funciones puras: no leen archivos del AMM, no descargan nada y no tocan el paquete
 público gt-1. La fuente real (hoja LDM del programa de despacho diario y sus versiones) se documenta en
 docs/gt-curva-oferta.md y no está conectada: la vista solo se activa con un archivo privado local y una variable
-de entorno explícita (ver `disponible`). Sin esa fuente, esto se prueba únicamente con datos sintéticos.
+de entorno explícita (ver `disponible`).
+v0.2 (2026-12-05, decisión de Eduardo): se publica la versión anónima (etiquetas HID-01, TER-07…) en gt/oferta/;
+la app pública rechaza cualquier archivo con Nemo o nombres. Sin esa fuente, esto se prueba únicamente con datos sintéticos.
 
 Reglas de construcción:
 - Cada oferta es un bloque (id, MW disponibles, precio USD/MWh). Ancho = MW, alto = precio.
@@ -25,7 +27,8 @@ from pathlib import Path
 import pandas as pd
 
 VERSION_CONTRATO = "gt-oferta-1"
-ARCHIVO_PRIVADO = Path(__file__).resolve().parent / "gt" / "oferta" / "curva_oferta.parquet"  # ignorado por git
+# Versión anónima publicada por pml-bot (gt_publicar.sh); en local puede ser la privada con GT_CURVA_OFERTA=1.
+ARCHIVO_PRIVADO = Path(__file__).resolve().parent / "gt" / "oferta" / "curva_oferta.parquet"
 VARIABLE_ACTIVACION = "GT_CURVA_OFERTA"
 
 COLUMNAS_OFERTA = ("fecha_operacion", "version_id", "emitido_ts", "banda", "id", "nombre", "tecnologia",
@@ -335,19 +338,38 @@ def huella(archivo=None):
     return f"{s.st_mtime_ns}-{s.st_size}"
 
 
-def leer_privado(archivo=None):
-    """Lee el archivo privado gt-oferta-1 y rechaza una estructura distinta (columnas faltantes)."""
+_ETIQUETA_ANONIMA = re.compile(r"^[A-Z]{3}-\d{2,}$")
+
+
+def es_anonima(t):
+    """True si la tabla es la versión pública: ids «HID-01», «TER-07»… y ningún nombre de planta o agente."""
+    ids = t["id"].dropna().astype(str)
+    return bool(ids.map(lambda i: bool(_ETIQUETA_ANONIMA.match(i))).all()) and t["nombre"].isna().all()
+
+
+def leer_privado(archivo=None, entorno=None):
+    """Lee el archivo gt-oferta-1 y rechaza una estructura distinta (columnas faltantes).
+
+    Fuera del modo local (GT_CURVA_OFERTA=1) solo acepta la versión anónima: un archivo con Nemo o nombres
+    nunca se muestra en la app pública.
+    """
+    entorno = os.environ if entorno is None else entorno
     t = pd.read_parquet(archivo or ARCHIVO_PRIVADO)
     faltan = [c for c in COLUMNAS_OFERTA if c not in t.columns]
     if faltan:
         raise EstructuraNoReconocida(f"el archivo no cumple {VERSION_CONTRATO}; faltan columnas: {faltan}")
+    if entorno.get(VARIABLE_ACTIVACION) != "1" and not es_anonima(t):
+        raise EstructuraNoReconocida("el archivo trae Nemo o nombres; la app pública solo muestra la versión anónima")
     return t
 
 
 def disponible(entorno=None, archivo=None):
-    """La vista solo se activa con la variable explícita y el archivo privado local. En producción: False."""
+    """La vista aparece si existe el archivo (publicado por pml-bot en gt/oferta/). GT_CURVA_OFERTA=0 la apaga.
+
+    GT_CURVA_OFERTA=1 es el modo local: admite el archivo privado con nombres (ver `leer_privado`).
+    """
     entorno = os.environ if entorno is None else entorno
-    return entorno.get(VARIABLE_ACTIVACION) == "1" and Path(archivo or ARCHIVO_PRIVADO).is_file()
+    return entorno.get(VARIABLE_ACTIVACION) != "0" and Path(archivo or ARCHIVO_PRIVADO).is_file()
 
 
 # ------------------------------------------------------------------ gráfica
