@@ -62,3 +62,4 @@ gt/**
 # GT v0.2 · curva de oferta, solo la versión anónima (etiquetas por tecnología) que publica pml-bot.
 !gt/oferta/
 !gt/oferta/curva_oferta.parquet
+!gt/oferta/metadata.json

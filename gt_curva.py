@@ -339,12 +339,121 @@ def huella(archivo=None):
 
 
 _ETIQUETA_ANONIMA = re.compile(r"^[A-Z]{3}-\d{2,}$")
+# Estructura completa de la versión pública: ninguna columna fuera de esta lista (ni mapas de equivalencias ni campos
+# libres nuevos). `archivo_sha256` es la huella del archivo público del AMM, para trazabilidad.
+COLUMNAS_PUBLICAS = frozenset(COLUMNAS_OFERTA) | {"archivo_sha256"}
+_VERSION = re.compile(r"^(WEB|V\d+|R\d+_\d{4})$")
+_TECNOLOGIA = re.compile(r"^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+( [A-ZÁÉÍÓÚÑa-záéíóúñ][a-záéíóúñ]*)*$")
+_SHA = re.compile(r"^([0-9a-f]{64})?$")
+# Frases que genera power-market-lab (gt_oferta.clasificar). Solo hojas, grupos y conteos: nunca un Nemo.
+_FUENTES = (re.compile(r"^PROGRAMA: columna de unidad \([a-záéíóúñ ]+\)$"),
+            re.compile(r"^PROGRAMA: agregado de \d+ unidades$"),
+            re.compile(r"^agregado con unidades también listadas en LDM \(doble conteo\)$"),
+            re.compile(r"^PROGRAMA: columna del grupo INTERCAMBIOS$"),
+            re.compile(r"^INTERCAMBIO: ofertas de oportunidad y contratos no firmes$"),
+            re.compile(r"^INTERCAMBIO: transacciones programadas con México$"),
+            re.compile(r"^sin evidencia en el archivo$"))
+
+
+def _fuente_valida(texto):
+    if texto is None or (isinstance(texto, float) and math.isnan(texto)):
+        return True
+    partes = str(texto).removeprefix("evidencia contradictoria: ").split("; ")
+    return all(any(p.match(x) for p in _FUENTES) for x in partes)
+
+
+def problemas_publicos(t):
+    """Lista de incumplimientos de la versión pública (vacía si cumple). Solo nombres de reglas, nunca valores."""
+    p = []
+    extra = sorted(set(t.columns) - COLUMNAS_PUBLICAS)
+    if extra:
+        p.append(f"columnas no permitidas: {extra}")
+    for c in ("nombre", "agregado_de"):
+        if c in t.columns and not t[c].isna().all():
+            p.append(f"{c} no vacío")
+    if "id" in t.columns and not t["id"].dropna().astype(str).map(lambda i: bool(_ETIQUETA_ANONIMA.match(i))).all():
+        p.append("id que no es etiqueta anónima")
+    if "fuente_clasificacion" in t.columns and not t["fuente_clasificacion"].map(_fuente_valida).all():
+        p.append("fuente_clasificacion fuera de las frases permitidas")
+    if "tipo_bloque" in t.columns and not t["tipo_bloque"].isin(TIPOS).all():
+        p.append("tipo_bloque desconocido")
+    # Grupo de tecnología de PROGRAMA en palabras (un grupo nuevo del AMM pasa); nunca un código con dígitos o guiones.
+    if "tecnologia" in t.columns and not t["tecnologia"].dropna().astype(str).map(
+            lambda v: bool(_TECNOLOGIA.match(v))).all():
+        p.append("tecnología que no es un grupo en palabras")
+    if "version_id" in t.columns and not t["version_id"].astype(str).map(lambda v: bool(_VERSION.match(v))).all():
+        p.append("version_id con otro formato")
+    if "archivo_sha256" in t.columns and not t["archivo_sha256"].fillna("").astype(str).map(
+            lambda v: bool(_SHA.match(v))).all():
+        p.append("archivo_sha256 con otro formato")
+    return p
 
 
 def es_anonima(t):
-    """True si la tabla es la versión pública: ids «HID-01», «TER-07»… y ningún nombre de planta o agente."""
-    ids = t["id"].dropna().astype(str)
-    return bool(ids.map(lambda i: bool(_ETIQUETA_ANONIMA.match(i))).all()) and t["nombre"].isna().all()
+    """True si la tabla es la versión pública: estructura completa permitida, ids «HID-01»… y sin nombres."""
+    return not problemas_publicos(t)
+
+
+# ------------------------------------------------------------------ frescura y cobertura (gt-oferta-meta-1)
+
+VERSION_META = "gt-oferta-meta-1"
+
+
+def leer_metadatos(archivo=None):
+    """metadata.json junto a la curva (publicado por gt_publicar.sh), o None si no existe."""
+    ruta = Path(archivo) if archivo else ARCHIVO_PRIVADO.with_name("metadata.json")
+    if not ruta.is_file():
+        return None
+    import json
+    return json.loads(ruta.read_text(encoding="utf-8"))
+
+
+def validar_metadatos(t, meta=None, archivo=None):
+    """Coherencia metadata ↔ parquet: esquema, filas, (fecha, versión) y huella. Lanza EstructuraNoReconocida."""
+    import hashlib
+    meta = leer_metadatos() if meta is None else meta
+    if meta is None:
+        raise EstructuraNoReconocida("falta metadata.json de la curva de oferta")
+    if meta.get("version_esquema") != VERSION_META:
+        raise EstructuraNoReconocida(f"metadata con esquema {meta.get('version_esquema')!r}")
+    if meta.get("filas") != len(t):
+        raise EstructuraNoReconocida("metadata y parquet no coinciden en filas")
+    pares = {(str(f), str(v)) for f, v in t[["fecha_operacion", "version_id"]].drop_duplicates().itertuples(index=False)}
+    meta_pares = {(f, v) for f, vs in meta.get("versiones_por_dia", {}).items() for v in vs}
+    if pares != meta_pares:
+        raise EstructuraNoReconocida("metadata y parquet no coinciden en fechas y versiones")
+    ruta = Path(archivo or ARCHIVO_PRIVADO)
+    if meta.get("sha256_parquet") and ruta.is_file() and \
+            hashlib.sha256(ruta.read_bytes()).hexdigest() != meta["sha256_parquet"]:
+        raise EstructuraNoReconocida("la huella del parquet no coincide con metadata")
+    return True
+
+
+def frescura(meta, fecha_seleccionada=None, ahora=None):
+    """Texto de estado de la curva, separado del POE: datos al, extracción, versiones, rechazos y degradación."""
+    if not meta:
+        return "Curva de oferta sin metadata de frescura: no se puede acreditar su actualización."
+    from datetime import datetime
+    gen = datetime.fromisoformat(meta["generado_ts"]) if meta.get("generado_ts") else None
+    ahora = ahora or (datetime.now(gen.tzinfo) if gen else None)
+    partes = [f"Curva de oferta: operación {meta.get('desde')} a {meta.get('hasta')} "
+              f"({meta.get('dias')} días, {meta.get('versiones')} versiones)"]
+    if gen:
+        horas = (ahora - gen).total_seconds() / 3600 if ahora else None
+        partes.append(f"extraída {gen:%Y-%m-%d %H:%M}" + (f" (hace {horas:,.0f} h)" if horas is not None else ""))
+    if fecha_seleccionada is not None:
+        partes.append(f"mostrando {fecha_seleccionada}")
+    rech = meta.get("rechazos") or []
+    if rech:
+        sust = sum(1 for r in rech if r.get("sustituida_por_revision_anterior"))
+        partes.append(f"{len(rech)} archivos rechazados ({sust} sustituidos por su revisión anterior válida)")
+    estado = meta.get("estado")
+    if estado == "conservado":
+        partes.append(f"**se muestra la última curva válida**: {meta.get('motivo_degradacion')} "
+                      f"(intento {meta.get('ultimo_intento_ts')})")
+    elif estado == "parcial":
+        partes.append("**cobertura parcial**: faltan versiones rechazadas")
+    return " · ".join(partes) + "."
 
 
 def leer_privado(archivo=None, entorno=None):

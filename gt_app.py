@@ -189,6 +189,11 @@ def texto_cobertura(r):
             "(se dibujan a CVG base). Nada se imputa.")
 
 
+def banda_de(sel):
+    """Etiqueta de banda de una selección (cada versión trae la suya; no se rotula una con la de otra)."""
+    return sel["banda"].iloc[0] if len(sel) else "—"
+
+
 def tarjeta_merito():
     """Merit Order (Marimekko) sincronizada con fecha / hora GT / versión. Solo con la fuente privada local.
 
@@ -220,7 +225,7 @@ def tarjeta_merito():
         except gcv.EstructuraNoReconocida as e:
             st.error(f"Estructura de bandas no reconocida en esta versión ({e}). No se dibuja la curva.")
             return
-        banda = sel["banda"].iloc[0] if len(sel) else "—"
+        banda = banda_de(sel)
         rotulo = gcv.ETIQUETA_ALCANCE[alcance]
         fuente = "AMM · programa de despacho diario, hoja LDM"
         anonima = gcv.es_anonima(ofertas)
@@ -241,17 +246,23 @@ def tarjeta_merito():
                        + texto_cobertura(gcv.resumen(curva)))
         else:
             cmp_ = gcv.comparar(curva_b, curva)
+            banda_b = banda_de(sel_b)
+            if banda_b != banda:
+                st.warning(f"Las versiones traen bandas distintas para la hora {hora:02d}:00: base «{banda_b}», "
+                           f"revisada «{banda}». Se compara la misma hora de operación con la banda de cada versión.")
             for etiqueta, v, s_, c in (("Base", base, sel_b, curva_b), ("Revisada", version, sel, curva)):
-                contexto = {"banda": banda, "version": v, "emitido": s_["emitido_ts"].max() if len(s_) else None,
+                contexto = {"banda": banda_de(s_), "version": v, "emitido": s_["emitido_ts"].max() if len(s_) else None,
                             "fuente": fuente}
-                st.markdown(f"**{etiqueta}** · versión {v} emitida {contexto['emitido']}")
+                st.markdown(f"**{etiqueta}** · versión {v} emitida {contexto['emitido']} · {contexto['banda']}")
                 st.altair_chart(configurar(gcv.grafica(c, titulo_precio=gcv.PRECIOS[col_precio], contexto=contexto,
                                                        dominio_x=cmp_["dominio_x"], dominio_y=cmp_["dominio_y"],
                                                        alto=380)), width="stretch")
                 st.caption(texto_cobertura(gcv.resumen(c)))
             st.markdown(f"**ΔMW por nivel de precio** (revisada − base) · total {cmp_['delta_total']:+,.1f} MW · "
-                        f"{rotulo} · {banda}")
+                        f"{rotulo} · hora {hora:02d}:00 · "
+                        + (banda if banda_b == banda else f"bandas: base {banda_b}, revisada {banda}"))
             st.dataframe(cmp_["niveles"], hide_index=True, width="stretch", height=240)
+        st.caption(gcv.frescura(gcv.leer_metadatos(), fecha_seleccionada=fecha))
         st.caption(("Fuente: AMM, programa de despacho diario y sus versiones (hoja LDM), datos públicos preliminares. "
                     "Centrales y agentes con etiquetas anónimas por tecnología. " if anonima else
                     "Modo local con nombres (archivo privado). ") + "La curva no reproduce el despacho (restricciones, mínimos, reservas, intercambios y carga parcial "

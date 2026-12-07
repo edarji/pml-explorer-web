@@ -510,3 +510,88 @@ class AppPublica(AppCurva):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EstructuraPublica(unittest.TestCase):
+    """Guard completo de la versión pública (no solo id/nombre): columnas, frases de clasificación y formatos."""
+
+    def tabla(self, **cambios):
+        t = pd.DataFrame({"fecha_operacion": [date(2030, 1, 2)] * 2, "version_id": ["WEB", "R1_0901"],
+                          "emitido_ts": [pd.Timestamp("2030-01-01T20:00Z")] * 2, "banda": ["DEMANDA MÍNIMA_00:00_23:59"] * 2,
+                          "id": ["HID-01", "COM-01"], "nombre": [None, None], "tecnologia": ["Turbinas Hidráulicas", "Oferta comercial"],
+                          "mw_disponible": [10.0, 5.0], "cvg_usd_mwh": [0.0, 80.0], "fpne": [1.0, 1.0],
+                          "precio_nodo_usd_mwh": [0.0, 80.0], "tipo_bloque": [gc.GENERACION_NACIONAL, gc.OFERTA_COMERCIAL],
+                          "fuente_clasificacion": ["PROGRAMA: columna de unidad (turbinas hidráulicas)",
+                                                   "INTERCAMBIO: ofertas de oportunidad y contratos no firmes"],
+                          "agregado_de": [None, None], "carga_parcial": [False, False], "archivo_sha256": ["a" * 64] * 2})
+        for k, v in cambios.items():
+            t[k] = v
+        return t
+
+    def test_valida(self):
+        self.assertEqual(gc.problemas_publicos(self.tabla()), [])
+        for tec in gc.COLORES_TECNOLOGIA:                       # todo el catálogo actual es válido
+            self.assertEqual(gc.problemas_publicos(self.tabla(tecnologia=[tec, "Biomasa"])), [], tec)
+
+    def test_rechazos(self):
+        casos = {"mapa_equivalencias": ["U1", "U2"], "nombre": ["PLANTA", None], "agregado_de": ["AG", None],
+                 "id": ["HID-01", "CHX-H"], "fuente_clasificacion": ["PROGRAMA: columna de unidad (x); CHX-H", None],
+                 "version_id": ["WEB", "otra"], "archivo_sha256": ["a" * 64, "ruta/local.xlsx"],
+                 "tecnologia": ["Turbinas Hidráulicas", "CHX-H"], "tipo_bloque": ["nacional", gc.OFERTA_COMERCIAL]}
+        for col, val in casos.items():
+            with self.subTest(col):
+                self.assertTrue(gc.problemas_publicos(self.tabla(**{col: val})))
+                self.assertFalse(gc.es_anonima(self.tabla(**{col: val})))
+
+    def test_contradictoria_con_frases_permitidas(self):
+        f = "evidencia contradictoria: PROGRAMA: columna del grupo INTERCAMBIOS; INTERCAMBIO: ofertas de oportunidad y contratos no firmes"
+        self.assertEqual(gc.problemas_publicos(self.tabla(fuente_clasificacion=[f, None])), [])
+
+
+class Frescura(unittest.TestCase):
+    def meta(self, **kw):
+        m = {"version_esquema": gc.VERSION_META, "estado": "completo", "generado_ts": "2030-01-02T14:35:00-06:00",
+             "desde": "2030-01-01", "hasta": "2030-01-02", "dias": 2, "versiones": 2, "filas": 2,
+             "versiones_por_dia": {"2030-01-02": ["R1_0901", "WEB"]}, "rechazos": []}
+        m.update(kw)
+        return m
+
+    def test_coherencia_con_parquet(self):
+        t = EstructuraPublica().tabla()
+        self.assertTrue(gc.validar_metadatos(t, self.meta(), archivo="/no/existe"))
+        for malo in (self.meta(filas=3), self.meta(versiones_por_dia={"2030-01-02": ["WEB"]}),
+                     self.meta(version_esquema="otro")):
+            with self.assertRaises(gc.EstructuraNoReconocida):
+                gc.validar_metadatos(t, malo, archivo="/no/existe")
+        self.assertIsNone(gc.leer_metadatos("/no/existe/metadata.json"))
+
+    def test_texto_separado_del_poe(self):
+        from datetime import datetime, timedelta, timezone
+        ahora = datetime(2030, 1, 3, 14, 35, tzinfo=timezone(timedelta(hours=-6)))
+        txt = gc.frescura(self.meta(rechazos=[{"fecha_operacion": "2030-01-02", "version_id": "WEB",
+                                               "causa": "fecha_distinta", "sustituida_por_revision_anterior": True}]),
+                          fecha_seleccionada=date(2030, 1, 1), ahora=ahora)
+        self.assertIn("hace 24 h", txt)
+        self.assertIn("mostrando 2030-01-01", txt)
+        self.assertIn("1 archivos rechazados (1 sustituidos", txt)
+        cons = gc.frescura(self.meta(estado="conservado", motivo_degradacion="la extracción de hoy no produjo filas",
+                                     ultimo_intento_ts="2030-01-03T14:40:00-06:00"), ahora=ahora)
+        self.assertIn("última curva válida", cons)
+        self.assertIn("no se puede acreditar", gc.frescura(None))
+
+
+class BandaPorVersion(unittest.TestCase):
+    """Comparación entre versiones con estructuras de banda distintas: cada una con su banda, misma hora."""
+
+    def test_misma_hora_distinta_banda(self):
+        f = date(2030, 1, 2)
+        filas = []
+        for v, bandas in (("WEB", ("DEMANDA MÍNIMA_00:00_11:59", "DEMANDA MÁXIMA_12:00_23:59")),
+                          ("V1", ("DEMANDA MÍNIMA_00:00_05:59", "DEMANDA MEDIA_06:00_23:59"))):
+            for b in bandas:
+                filas.append(dict(fecha_operacion=f, version_id=v, emitido_ts=pd.Timestamp("2030-01-01T20:00Z"),
+                                  banda=b, id="A", mw_disponible=10.0, cvg_usd_mwh=1.0))
+        t = pd.DataFrame(filas)
+        a, b = gc.seleccionar(t, f, 8, "WEB"), gc.seleccionar(t, f, 8, "V1")
+        self.assertEqual(a["banda"].iloc[0], "DEMANDA MÍNIMA_00:00_11:59")
+        self.assertEqual(b["banda"].iloc[0], "DEMANDA MEDIA_06:00_23:59")
