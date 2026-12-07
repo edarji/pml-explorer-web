@@ -1,13 +1,13 @@
 {
   "version_esquema": "2",
-  "generado_utc": "2026-12-06T05:00:06Z",
+  "generado_utc": "2026-12-07T05:00:07Z",
   "fuente": "CENACE SW-PML, MDA, SIN",
   "unidades": "MXN/MWh",
   "convencion_hora": "1-24 hora final",
-  "horario_desde": "2025-12-07",
-  "horario_hasta": "2026-12-06",
+  "horario_desde": "2025-12-08",
+  "horario_hasta": "2026-12-07",
   "diario_desde": "2023-01-01",
-  "diario_hasta": "2026-12-06",
+  "diario_hasta": "2026-12-07",
   "nodos": 2459,
   "archivos": {
     "daily/2023-01.parquet": {
@@ -199,12 +199,8 @@
       "sha256": "fcd1133a2440ca95dc01311067a45a5e63f82350019c06abba6199c78ba4b750"
     },
     "daily/2026-12.parquet": {
-      "filas": 14754,
-      "sha256": "d432ac1efd8d89e67f062bd45cbc1ba8df3df80ce87b9d9feda3d6f0784d1523"
-    },
-    "hourly/2025-12-07.parquet": {
-      "filas": 58464,
-      "sha256": "48530513f02e82cb6a51ebdd111da6a039285aa942250e1ee3a0109a372b3149"
+      "filas": 17213,
+      "sha256": "0fb51e0dede33aa4fc04f41449c1236fa11cb96660c628459222bf1067f2e7d9"
     },
     "hourly/2025-12-08.parquet": {
       "filas": 58464,
@@ -1662,9 +1658,13 @@
       "filas": 59016,
       "sha256": "7828fdf15b3661751531c0be0e64c2071cfdec7be7b88b7874889571f288ff2d"
     },
+    "hourly/2026-12-07.parquet": {
+      "filas": 59016,
+      "sha256": "15b44fb401ee23268068c273b8fec571addb5bccb2631e223d227af13f111715"
+    },
     "nodes.parquet": {
       "filas": 2459,
-      "sha256": "a0c14dec6b6b3cdacc45f04a5dddd3518d5e79372a6b10c696dbe5cf9df42eb6"
+      "sha256": "7015e5ad63a44f02ef8d9d5cfd60ffa52c00922e2f901925d42c9aa08c66da76"
     }
   }
 }
