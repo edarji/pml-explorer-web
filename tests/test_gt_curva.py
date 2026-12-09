@@ -408,6 +408,8 @@ class FuentePrivada(unittest.TestCase):
         t["id"] = t["id"].map({"A": "HID-01", "B": "TER-07", "B-1": "TER-08", "C": "COM-01", "I": "INT-01",
                                "S": "SOL-02"})
         t["nombre"] = None
+        t["agregado_de"] = None
+        t["fuente_clasificacion"] = "PROGRAMA: columna de unidad (solar)"   # frase que genera el parser
         t.to_parquet(self.archivo, index=False)
         self.assertTrue(gc.es_anonima(gc.leer_privado(self.archivo, entorno={})))
         t.loc[0, "nombre"] = "CENTRAL REAL"
@@ -499,6 +501,7 @@ class AppPublica(AppCurva):
         t["id"] = "OTR-" + t.groupby("id").ngroup().add(1).astype(str).str.zfill(2)
         t["nombre"] = None
         t["agregado_de"] = None
+        t["fuente_clasificacion"] = "PROGRAMA: columna de unidad (solar)"   # frase que genera el parser
         t.to_parquet(self.tmp / "curva_oferta.parquet", index=False)
         import streamlit as st
         st.cache_data.clear()
