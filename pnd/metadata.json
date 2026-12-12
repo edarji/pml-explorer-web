@@ -1,40 +1,14 @@
 {
   "version_esquema": "1",
-  "generado_utc": "2026-11-20T12:32:27Z",
+  "generado_utc": "2026-12-12T00:45:23Z",
   "fuente": "CENACE SW-PEND (Precios de Energía en Nodos Distribuidos), MDA, SIN",
   "precio": "PND: precio medio ponderado de la zona de carga publicado por CENACE (campo pz)",
   "unidades": "MXN/MWh",
   "convencion_hora": "1-24 hora final",
   "desde": "2023-01-01",
-  "hasta": "2026-11-19",
+  "hasta": "2026-12-12",
   "zonas": 101,
-  "dias_sin_dato": [
-    {
-      "fecha": "2026-05-08",
-      "estado": "sin dato disponible en la consulta verificada; no es una ausencia permanente y se reintenta en cada corrida diaria",
-      "decision": "Issue #19, decisión A (dirección de producto, 2026-11-20): faltante documentado, sin rellenar",
-      "consultas": [
-        {
-          "consultado_utc": "2026-11-20T12:18:26Z",
-          "url": "https://ws01.cenace.gob.mx:8082/SWPEND/SIM/SIN/MDA/2026/05/08/2026/05/08/JSON",
-          "http": 200,
-          "status": "ZERO_RESULTS",
-          "respuesta": "status ZERO_RESULTS, Resultados vacío (0 zonas); 139 bytes",
-          "sha256_respuesta": "626acf4fbd82b94dfc03f7f22a5b13e3d7da50b2b805ff0d764c08af32a5c671"
-        }
-      ],
-      "confirmaciones": [
-        {
-          "descripcion": "Verificación independiente del propietario desde otro equipo, mismo URL del día; sin hora de consulta capturada (no se registra timestamp para no inventarlo). El archivo local de la respuesta terminó de escribirse a las 2026-11-20T12:19:51Z según su mtime.",
-          "http": 200,
-          "status": "ZERO_RESULTS",
-          "respuesta": "status ZERO_RESULTS, nombre PEND, proceso MDA, sistema SIN, area PÚBLICA, Resultados vacío; 139 bytes, 0.36 s",
-          "sha256_respuesta": "626acf4fbd82b94dfc03f7f22a5b13e3d7da50b2b805ff0d764c08af32a5c671"
-        }
-      ],
-      "notas": "El backfill de 2026-11-19 (bloque 2026-05-03 a 2026-05-09) devolvió los otros 6 días sin este. El 2026-11-20 ~12:08Z la consulta con lista de 10 zonas también dio ZERO_RESULTS con Valores vacíos. En la misma fecha el PML MDA SIN sí existe. Crudo de la consulta en data/pnd/raw/ del Mac mini."
-    }
-  ],
+  "dias_sin_dato": [],
   "dias_corregidos": [],
   "archivos": {
     "hourly/2023-01-01.parquet": {
@@ -4929,6 +4903,10 @@
       "filas": 2424,
       "sha256": "c50331051c6256283fe99b236f369a91b8c59da1368e0d79f02c03af37ba7f96"
     },
+    "hourly/2026-05-08.parquet": {
+      "filas": 2424,
+      "sha256": "0a9d36f40fc5f2bf0ec1f4434043c2382ba3c2798ceb926d84cbc85a469ddc3b"
+    },
     "hourly/2026-05-09.parquet": {
       "filas": 2424,
       "sha256": "72f802fa75e8751591848b80d451b8432556366960378cb0493e27a9473fcdbb"
@@ -5709,9 +5687,101 @@
       "filas": 2424,
       "sha256": "21eca186ff5edd58102f641dd6d52ba8f668182994a01974ff0dd99cfee141e8"
     },
+    "hourly/2026-11-20.parquet": {
+      "filas": 2424,
+      "sha256": "e343f57c0f97afda69f31891e7ce71135732b206d14db579570d51db8aa88cc9"
+    },
+    "hourly/2026-11-21.parquet": {
+      "filas": 2424,
+      "sha256": "9e59389937a4b0182d0d7dc7547afb36b87a596b5047e2e6e1cc291b8b7e2efd"
+    },
+    "hourly/2026-11-22.parquet": {
+      "filas": 2424,
+      "sha256": "820ad59aa923f8c39cfd5c1f1fb63808023c6935b1d49fa28e15483fb361e7fe"
+    },
+    "hourly/2026-11-23.parquet": {
+      "filas": 2424,
+      "sha256": "6b348d31a275f285545754412de77492e13e125a015d7dc68ee1c99e5e7bebb1"
+    },
+    "hourly/2026-11-24.parquet": {
+      "filas": 2424,
+      "sha256": "cdcc6e0f61d85ba7bb3b8b80f7b3a678eefd2b79bcd8ca3a5a8dfb3dffd9b884"
+    },
+    "hourly/2026-11-25.parquet": {
+      "filas": 2424,
+      "sha256": "8aa4d2b88d0782f596af0947e0a3a35431411916c7bfba35683d1f8bae12730f"
+    },
+    "hourly/2026-11-26.parquet": {
+      "filas": 2424,
+      "sha256": "94924383c6bb5a101c16fd57fa629ab05f8abb04ba5c44481fd21087858c16e5"
+    },
+    "hourly/2026-11-27.parquet": {
+      "filas": 2424,
+      "sha256": "90b37cc7b22a7a8e3bcd98abd5f0c78485235716aa2d6b37003bcce29add1bd7"
+    },
+    "hourly/2026-11-28.parquet": {
+      "filas": 2424,
+      "sha256": "751e7f02c89db8d213d71a2d6ecb02e1bddc7b09191f9c1ce10b64b29147ad4b"
+    },
+    "hourly/2026-11-29.parquet": {
+      "filas": 2424,
+      "sha256": "1a3e7dafd8622f2f03071c872c9a487af6494f450f8e63fa05e42d6345077d2c"
+    },
+    "hourly/2026-11-30.parquet": {
+      "filas": 2424,
+      "sha256": "538526687f96817db65815ebcabc4d6fbe0b813b7bc5672c18ae0dec441c35a9"
+    },
+    "hourly/2026-12-01.parquet": {
+      "filas": 2424,
+      "sha256": "99023ded489c203b5f079521528fa0979b5b2bfd090c72cd15ff630429428bd7"
+    },
+    "hourly/2026-12-02.parquet": {
+      "filas": 2424,
+      "sha256": "dc1329ed9e535fcbc2dd4c6060a4b2fa139d325bb98ec8e6e90b53a521039a27"
+    },
+    "hourly/2026-12-03.parquet": {
+      "filas": 2424,
+      "sha256": "cfc27b1a580c5ff42ce40269bda9030f8b6a213265c410cd0edb0ea78452ad30"
+    },
+    "hourly/2026-12-04.parquet": {
+      "filas": 2424,
+      "sha256": "ad2838a8cb4749ba5e3e1f2a4855f3d770b41c347ee952e26bb35c878eae8053"
+    },
+    "hourly/2026-12-05.parquet": {
+      "filas": 2424,
+      "sha256": "ef88b7571ea5cd646ad817b6596ae7feb5a6daf7a5e7a718c3ff7d1d0fd0b0ff"
+    },
+    "hourly/2026-12-06.parquet": {
+      "filas": 2424,
+      "sha256": "a0398d642c97e316dd9d4b306203539b465da0debfc4bb18a8c5df0b75be917b"
+    },
+    "hourly/2026-12-07.parquet": {
+      "filas": 2424,
+      "sha256": "e70d099d199f052af03572af45ab6f8e5bef14727f1aaddaf367459d7d982fa5"
+    },
+    "hourly/2026-12-08.parquet": {
+      "filas": 2424,
+      "sha256": "366a85ed2ffa0eb447dd558f67032dfa7d0bf26b4c13ddaf728235ea96ed490b"
+    },
+    "hourly/2026-12-09.parquet": {
+      "filas": 2424,
+      "sha256": "23128ffa81a5616dfe9257ba2df0ba7b96cf228fd72600cb43fe7253cb9c2912"
+    },
+    "hourly/2026-12-10.parquet": {
+      "filas": 2424,
+      "sha256": "817c11b572a0d5b42d52e44a93ed99ad17f1586583bd39c18e47fb1d68ab2469"
+    },
+    "hourly/2026-12-11.parquet": {
+      "filas": 2424,
+      "sha256": "6856e2dd12fd05234bdc3d811455bba8157d977f5b2abad3c1ecc9cf964b612c"
+    },
+    "hourly/2026-12-12.parquet": {
+      "filas": 2424,
+      "sha256": "4710902a8b32b01d63e0fb2f2119638633d9115d31193a0c8034e1bbd64baf94"
+    },
     "zonas.parquet": {
       "filas": 101,
-      "sha256": "6365b2d35721a4b30c73cee121e4175c2bf48fcaec54d68d4b935936d6a2864a"
+      "sha256": "1286289d4e67bbef3bc4e4de0e40b6dfc9e33434bbc366555e764e6628a06b82"
     }
   }
 }
