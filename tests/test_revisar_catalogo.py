@@ -108,6 +108,15 @@ class Deteccion(Entorno):
         self.assertEqual(r["resultado"], "propuesta")
         self.assertEqual(r["advertencias"], 1)
 
+    def test_tension_doble_genera_propuesta(self):
+        """v2026-11-18 de CENACE trajo «400/230» en 01VMA-AGR y bloqueaba la revisión."""
+        doble = dict(nodo("02AGR-115", "Maniobras"), **{"CLAVE": "02AAA-AGR", "NIVEL DE TENSIÓN (kV)": "400/230"})
+        r = self.simular(BASE_NODOS + [doble], control=[("Alta del nuevo NodoP 02AAA-AGR", "2026-11-20")])
+        self.assertEqual(r["resultado"], "propuesta")
+        df, m = cat.cargar(self.base / "pendiente")
+        self.assertEqual(df.set_index("nodo").at["02AAA-AGR", "tension_kv"], 400.0)
+        self.assertEqual(m["tension_doble"], {"02AAA-AGR": "400/230"})
+
     def test_control_de_cambios_viejo_no_explica(self):
         """Solo cuentan las entradas posteriores a la versión aprobada."""
         r = self.simular(BASE_NODOS + [nodo("02NUE-115", "Nueva")],
@@ -134,6 +143,10 @@ class Bloqueos(Entorno):
         filas = [dict(f) for f in BASE_NODOS]
         filas[0]["ZONA DE CARGA"] = "VERACRUZ"
         self.assertBloqueado(self.simular(filas), "más del 2%")
+
+    def test_tension_con_texto(self):
+        filas = BASE_NODOS[:-1] + [dict(BASE_NODOS[-1], **{"NIVEL DE TENSIÓN (kV)": "230 kV"})]
+        self.assertBloqueado(self.simular(filas), "Tensión no numérica")
 
     def test_clave_duplicada(self):
         self.assertBloqueado(self.simular(BASE_NODOS + [BASE_NODOS[0]]), "duplicadas")
@@ -233,6 +246,15 @@ class Estado(Entorno):
 
 
 class Diferencias(unittest.TestCase):
+    def test_tension_numerica(self):
+        self.assertEqual(prep.tension_numerica("115"), 115.0)
+        self.assertEqual(prep.tension_numerica(" 34.5 "), 34.5)
+        self.assertEqual(prep.tension_numerica("400/230"), 400.0)
+        self.assertEqual(prep.tension_numerica("230 / 400"), 400.0)
+        for malo in ("400/", "/230", "400-230", "abc"):
+            with self.assertRaises(ValueError):
+                prep.tension_numerica(malo)
+
     def test_huella_ignora_orden(self):
         df, _, _, _ = prep.construir(excel(Path(tempfile.mkdtemp()) / "x (v2026-10-23).xlsx",
                                            BASE_NODOS, "2026-10-23"))
