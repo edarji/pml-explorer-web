@@ -46,6 +46,27 @@ ORIGEN = {
     "ENTIDAD FEDERATIVA (INEGI)": "estado",
 }
 NO_APLICA = "No Aplica"
+# Tensión de un nodo de transformación, p. ej. «400/230» (01VMA-AGR, v2026-11-18).
+TENSION_DOBLE = re.compile(r"^\d+(?:\.\d+)?(?:\s*/\s*\d+(?:\.\d+)?)+$")
+
+
+def tension_numerica(texto):
+    """«115» -> 115.0; «400/230» -> 400.0 (la mayor). Cualquier otro texto lanza ValueError."""
+    if pd.isna(texto):
+        return float("nan")
+    t = str(texto).strip()
+    if "/" in t:
+        if not TENSION_DOBLE.match(t):
+            raise ValueError(f"Unable to parse string \"{t}\"")
+        return max(float(v) for v in t.split("/"))
+    return float(pd.to_numeric(t, errors="raise"))
+
+
+def tensiones_dobles(df):
+    """{clave: texto original} de los nodos con más de una tensión («400/230»)."""
+    t, claves = df["tension_kv"].fillna("").str.strip(), df["nodo"].str.strip()
+    hay = t.str.contains("/")
+    return dict(sorted(zip(claves[hay], t[hay])))
 
 
 def version_de(nombre_hoja, archivo):
@@ -83,7 +104,7 @@ def limpiar(df):
     for c in ("region_control", "zona_carga", "estado_inegi", "estado"):
         df[c] = df[c].mask(df[c] == NO_APLICA)
     df["estado_inegi"] = df["estado_inegi"].str.zfill(2)  # clave INEGI de 2 dígitos: 5 -> 05
-    df["tension_kv"] = pd.to_numeric(df["tension_kv"], errors="raise").astype("float64")
+    df["tension_kv"] = df["tension_kv"].map(tension_numerica).astype("float64")
     return df
 
 
@@ -138,8 +159,10 @@ def construir(ruta_excel):
     ruta_excel = Path(ruta_excel)
     crudo, version, filas_excel = leer_excel(ruta_excel)
     sistemas = crudo["sistema"].str.strip().value_counts().to_dict()
+    sin = crudo[crudo["sistema"].str.strip() == "SIN"]
+    dobles = tensiones_dobles(sin)
     try:
-        df = limpiar(crudo[crudo["sistema"].str.strip() == "SIN"]).drop(columns="sistema")
+        df = limpiar(sin).drop(columns="sistema")
     except ValueError as e:  # tensión no numérica
         raise cat.CatalogoInvalido(f"Tensión no numérica: {e}") from e
     df = df.sort_values("nodo").reset_index(drop=True)[list(cat.COLUMNAS)]
@@ -153,8 +176,10 @@ def construir(ruta_excel):
         "sistema": "SIN",
         "filas": len(df),
         "sin_region": sorted(df.loc[df["region_control"].isna(), "nodo"]),
+        "tension_doble": dobles,
         "reglas": ["Solo sistema SIN", "Espacios recortados y espacios dobles del nombre unidos",
                    "«No Aplica» convertido en vacío", "Clave INEGI con 2 dígitos",
+                   "Tensión doble («400/230») guardada como la mayor; el texto original va en tension_doble",
                    "Claves sin cambios; nombres sin corregir"],
         "aviso": "La versión del catálogo no es la vigencia de cada NodoP (CENACE). La clasificación "
                  "corresponde a esta versión y no se aplica hacia atrás.",
