@@ -17,20 +17,20 @@ from datetime import date
 VISTAS_URL = {"historico": "1. PML histórico",
               "comparacion": "2. Comparar nodos (spread)",
               "componentes": "3. Componentes del PML",
-              "estacional": "4. Chaly's Bebop"}  # v0.9.0 · vista estacional (Issue #42)
+              "estacional": "4. Charlie Parker's Bebop"}  # v0.9.0 · vista estacional (Issue #42)
 NODOS_DE_VISTA = {"historico": ("nodo",), "comparacion": ("nodo_a", "nodo_b"), "componentes": ("nodo",),
                   "estacional": ("nodo",)}
 RESOLUCIONES_URL = ("horaria", "diaria", "mensual")
 PARAMETROS = ("vista", "nodo", "nodo_a", "nodo_b", "desde", "hasta", "resolucion", "modalidad", "zona")
 MODALIDADES_URL = ("pnd",)  # sin el parámetro: PML
 # v0.9.2 · Vistas PND (Issue #46). Sin `vista` un enlace PND es el histórico, como desde v0.7.0; `vista=estacional`
-# abre Chaly's Bebop de la zona. La clave de estado es `vista_pnd`, aparte de la `vista` PML.
-VISTAS_PND = {"historico": "Histórico", "estacional": "Chaly's Bebop"}
+# abre Charlie Parker's Bebop de la zona. La clave de estado es `vista_pnd`, aparte de la `vista` PML.
+VISTAS_PND = {"historico": "Histórico", "estacional": "Charlie Parker's Bebop"}
 # v0.8.9 · Parámetros opcionales: solo van en la URL cuando están activos, y si faltan no se avisa (el valor
 # predeterminado es «apagado»). `yoy=1`: comparar con el mismo periodo del año anterior (PML histórico y PND).
 OPCIONALES = ("yoy", "anio")
 VISTAS_CON_YOY = ("historico",)
-# v0.9.0 · `anio=AAAA`: año Y de la vista estacional (Chaly's Bebop). Sin él, el año más reciente con dato.
+# v0.9.0 · `anio=AAAA`: año Y de la vista estacional (Charlie Parker's Bebop). Sin él, el año más reciente con dato.
 
 
 def leer_enlace(parametros, nodos, limites, zonas=None, limites_pnd=None):

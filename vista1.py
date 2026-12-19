@@ -257,7 +257,7 @@ def serie_diaria(nodo, inicio, fin, resolucion, data_dir=DATA_DIR):
 
 
 def acumulados_diarios(nodo, inicio, fin, data_dir=DATA_DIR):
-    """v0.9.0 · Chaly's Bebop: acumuladores diarios publicados de un nodo (fecha, suma_pml, horas_validas).
+    """v0.9.0 · Charlie Parker's Bebop: acumuladores diarios publicados de un nodo (fecha, suma_pml, horas_validas).
 
     Una sola lectura del paquete diario; la vista estacional calcula ahí los promedios (estacional.py).
     """

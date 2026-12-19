@@ -1,4 +1,4 @@
-"""v0.9.2 · Chaly's Bebop 🎷 para zonas de carga PND (Issue #46).
+"""v0.9.2 · Charlie Parker's Bebop 🎷 para zonas de carga PND (Issue #46).
 
 - Datos: `pnd.acumulados_diarios_pnd` da exactamente el promedio diario y las horas de `pnd.serie_pnd(..., "diaria")`
   (todas las fechas del paquete, varias zonas). El 8 de mayo de 2026 (sin dato) es un hueco; el 29 de febrero sale.
@@ -183,7 +183,7 @@ class EnLaApp(unittest.TestCase):
     def test_monterrey_2026(self):
         app = abrir(modalidad="pnd", zona="MONTERREY", vista="estacional")
         self.assertEqual(app.radio(key="vista_pnd").value, VISTAS_PND["estacional"])
-        self.assertEqual(app.subheader[0].value, "Chaly's Bebop · Monterrey · 2026")
+        self.assertEqual(app.subheader[0].value, "Charlie Parker's Bebop · Monterrey · 2026")
         ficha = {m.label: m.value for m in app.metric}
         self.assertEqual(ficha["Años en la banda"], "3 de 5")
         textos = " ".join(m.value for m in app.markdown)
@@ -199,7 +199,7 @@ class EnLaApp(unittest.TestCase):
 
     def test_cambiar_anio_y_zona(self):
         app = abrir(modalidad="pnd", zona="VDM CENTRO", vista="estacional", anio="2024")
-        self.assertEqual(app.subheader[0].value, "Chaly's Bebop · Vdm Centro · 2024")
+        self.assertEqual(app.subheader[0].value, "Charlie Parker's Bebop · Vdm Centro · 2024")
         self.assertEqual({m.label: m.value for m in app.metric}["Años en la banda"], "1 de 5")  # solo 2023: sin banda
         app.radio(key="anio").set_value(2025).run()
         self.assertEqual({m.label: m.value for m in app.metric}["Años en la banda"], "2 de 5")
@@ -212,7 +212,7 @@ class EnLaApp(unittest.TestCase):
         self.assertNotIn("vista", app.query_params)
         app.radio(key="vista_pnd").set_value(VISTAS_PND["estacional"]).run()
         self.assertFalse(app.exception)
-        self.assertTrue(app.subheader[0].value.startswith("Chaly's Bebop · Monterrey"))
+        self.assertTrue(app.subheader[0].value.startswith("Charlie Parker's Bebop · Monterrey"))
         app.radio(key="vista_pnd").set_value(VISTAS_PND["historico"]).run()
         self.assertEqual(app.query_params["desde"], "2026-11-13")  # las fechas del histórico se conservan
 

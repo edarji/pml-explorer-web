@@ -1,4 +1,4 @@
-"""v0.9.0 · Chaly's Bebop 🎷 (Issue #42): vista estacional del PML de un NodoP.
+"""v0.9.0 · Charlie Parker's Bebop 🎷 (Issue #42): vista estacional del PML de un NodoP.
 
 - Lógica pura (`estacional.py`) con valores sintéticos: mínimo y máximo exactos por mes-día con negativos, Y fuera
   de su propia banda, n real por fecha, sin banda con menos de 2 años, 29 de febrero fuera, huecos sin unir,
@@ -210,7 +210,7 @@ class EnLaApp(unittest.TestCase):
 
     def test_las_otras_vistas_siguen_igual(self):
         app = abrir(vista="historico", nodo="01LCP-400")
-        self.assertEqual(app.radio(key="vista").options[-1], "Chaly's Bebop")
+        self.assertEqual(app.radio(key="vista").options[-1], "Charlie Parker's Bebop")
         self.assertNotIn("anio", app.query_params)
         self.assertFalse(any("bebop-leyenda" in m.value for m in app.markdown))
 
