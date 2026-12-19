@@ -1,4 +1,4 @@
-"""v0.9.0 · Chaly's Bebop 🎷 (Issue #42): vista estacional del PML de un NodoP.
+"""v0.9.0 · Charlie Parker's Bebop 🎷 (Issue #42): vista estacional del PML de un NodoP.
 
 Funciones puras (sin Streamlit ni DuckDB), como `yoy.py` y `rangos.py`. Reciben los acumuladores diarios publicados
 (`fecha`, `suma_pml`, `horas_validas`) y arman una tabla por fecha de calendario (mes-día):

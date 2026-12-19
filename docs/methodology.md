@@ -64,7 +64,7 @@ Spread = **PML_A − PML_B**, hora por hora, solo en las horas en que los dos no
 
 PML = energía + pérdidas + congestión, con los signos publicados por CENACE (pérdidas y congestión pueden ser negativas). Todos los componentes se promedian sobre las mismas horas que el PML. El descuadre es |PML − (energía + pérdidas + congestión)| por hora; viene del redondeo de CENACE y se avisa cuando supera 0.02 MXN/MWh.
 
-## Chaly's Bebop · vista estacional (vista 4, v0.9.0)
+## Charlie Parker's Bebop · vista estacional (vista 4, v0.9.0)
 
 Un año calendario (Y) de un NodoP frente a su propia historia. Solo PML y solo el paquete **diario** (`data/daily`): una lectura de Y−5 a Y del nodo, recortada al inicio del paquete.
 
@@ -160,7 +160,7 @@ La aplicación está publicada en Streamlit Community Cloud (https://pml-explore
   - Un día sin dato no tiene fila ni cifra y no cuenta como cero.
   - Si el rango elegido solo contiene días sin dato, la app responde «sin datos».
 - **Resolución horaria.** Se permite hasta 366 días por rango. No hay ventana horaria: el paquete PND es horario desde 2023.
-- **Chaly's Bebop PND (v0.9.2, Issue #46).** Pestaña junto al histórico de la zona, con las mismas reglas que la vista estacional PML (sección «Chaly's Bebop»): año Y contra la banda Mín–Máx de **Y−5 a Y−1** (nunca Y), Y−1 y Y−2 tenues, banda solo con 2 o más años con dato en la fecha, 29 de febrero fuera de esta vista, sin interpolar.
+- **Charlie Parker's Bebop PND (v0.9.2, Issue #46).** Pestaña junto al histórico de la zona, con las mismas reglas que la vista estacional PML (sección «Charlie Parker's Bebop»): año Y contra la banda Mín–Máx de **Y−5 a Y−1** (nunca Y), Y−1 y Y−2 tenues, banda solo con 2 o más años con dato en la fecha, 29 de febrero fuera de esta vista, sin interpolar.
   - **Precio del día:** el PND promedio diario de la zona con la misma fórmula del histórico diario (`ROUND(AVG(pnd), 2)` sobre las horas con dato); coincide exactamente con `serie_pnd(..., "diaria")` en todas las fechas y zonas probadas. Nunca usa datos PML ni otras zonas.
   - **Historia real:** el paquete empieza el 2023-01-01, así que para Y = 2026 la banda usa a lo sumo 2023–2025 (3 de 5 años). El 2026-05-08 (sin dato en la consulta verificada) es un hueco y se dice.
   - **Colores:** Y en el azul PND; Y−1 y Y−2 en grises, banda gris neutra. Nada en ámbar PML.

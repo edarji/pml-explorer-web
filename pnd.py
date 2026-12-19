@@ -246,7 +246,7 @@ def serie_pnd(zona, inicio, fin, resolucion, carpeta=PND_DIR):
 
 
 def acumulados_diarios_pnd(zona, inicio, fin, carpeta=PND_DIR):
-    """v0.9.2 · Chaly's Bebop PND (Issue #46): por día de la zona, suma y horas con dato, y el promedio diario con la
+    """v0.9.2 · Charlie Parker's Bebop PND (Issue #46): por día de la zona, suma y horas con dato, y el promedio diario con la
     misma fórmula que `serie_pnd(..., "diaria")` (ROUND(AVG(pnd), 2)), para que los dos den exactamente lo mismo.
 
     Una sola lectura de los archivos horarios del rango (hasta 6 años, unos 2,200 archivos); se mide en

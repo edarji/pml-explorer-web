@@ -30,7 +30,7 @@ from vista1 import (DATA_DIR, RESOLUCIONES, UMBRAL_DESCUADRE, DatosNoDisponibles
                     cobertura_horaria, estadisticas, huella_paquete,
                     inspeccionar_paquete, marcar_periodos, metadata, observado, serie)
 
-VERSION_APP = "v0.11.2 beta"  # versión de la aplicación; el esquema de datos y la fecha vienen del paquete
+VERSION_APP = "v0.11.3 beta"  # versión de la aplicación; el esquema de datos y la fecha vienen del paquete
 REPO = "https://github.com/edarji/pml-explorer-web/blob/main"
 COBERTURA_ESCASA = 80  # % de horas con dato bajo el cual se advierte explícitamente
 SITIO_MERCADOS = "https://edarji.net/mercados/"
@@ -458,7 +458,7 @@ button[kind=primary],button[kind=primary] p{color:#000}
 .yoy .cambio{font-weight:700;color:#3A3D42}
 .yoy .cambio.sube{color:#B3261E}.yoy .cambio.baja{color:#1B7F3B}
 .yoy .nota{font-size:.78rem;color:#5A5D63}
-/* v0.9.0 · Chaly's Bebop: leyenda con los años reales y la ventana de la banda; selector del año Y. */
+/* v0.9.0 · Charlie Parker's Bebop: leyenda con los años reales y la ventana de la banda; selector del año Y. */
 .bebop-leyenda{display:flex;flex-wrap:wrap;gap:.25rem 1rem;font-size:.8rem;color:#5A5D63;margin:.1rem 0 .3rem}
 .bebop-leyenda span{display:inline-flex;align-items:center;gap:.35rem}
 .bebop-leyenda i{display:inline-block;width:18px;border-radius:2px}
@@ -1790,7 +1790,7 @@ def selector_zona(zonas, al_cambiar=None):
     return zona
 
 
-# v0.9.0 · Chaly's Bebop 🎷 (Issue #42): año calendario de un NodoP contra su propia historia. Colores: Y en el ámbar
+# v0.9.0 · Charlie Parker's Bebop 🎷 (Issue #42): año calendario de un NodoP contra su propia historia. Colores: Y en el ámbar
 # de la app, Y−1 azul apagado y Y−2 gris, tenues; banda Mín–Máx en gris azulado claro. Fuera de banda: una franja
 # angosta bajo la gráfica (rojo arriba, verde abajo, como el ticker), no un punto sobre cada día de la línea.
 # v0.11.0 · Sobre negro: banda gris azulado oscura, Y−1 azul apagado y Y−2 gris medio; rojo/verde de Apple en oscuro.
@@ -1801,7 +1801,7 @@ ARRIBA_BEBOP, ABAJO_BEBOP = "#FF453A", "#30D158"
 ALTO_BEBOP = 320
 
 
-# v0.9.2 · Chaly's Bebop PND (Issue #46): Y en azul PND (nunca el ámbar PML); Y−1 y Y−2 en grises para no confundirse
+# v0.9.2 · Charlie Parker's Bebop PND (Issue #46): Y en azul PND (nunca el ámbar PML); Y−1 y Y−2 en grises para no confundirse
 # con el azul, banda gris neutra.
 PALETA_BEBOP_PML = {"y": NARANJA, "y_1": Y1_BEBOP, "y_2": Y2_BEBOP, "banda": BANDA_BEBOP}
 PALETA_BEBOP_PND = {"y": AZUL, "y_1": "#A1A1A6", "y_2": "#636366", "banda": "#2C2C2E"}
@@ -1904,7 +1904,7 @@ def leyenda_bebop(anio, referencia, n_max, t, paleta=PALETA_BEBOP_PML):
 
 
 def vista_4(limites, nodos, fechas_nodo, version, panel):
-    """v0.9.0 · Vista 4, Chaly's Bebop: el año Y de un nodo sobre la banda Mín–Máx de sus 5 años anteriores."""
+    """v0.9.0 · Vista 4, Charlie Parker's Bebop: el año Y de un nodo sobre la banda Mín–Máx de sus 5 años anteriores."""
     with panel:
         st.caption(SIN_RESULTADOS)
         nodo = selector_nodo(nodos, "Nodo · clave o nombre", "nodo", "01AAN-85")
@@ -1930,7 +1930,7 @@ def vista_4(limites, nodos, fechas_nodo, version, panel):
 
 
 def vista_4_pnd(panel):
-    """v0.9.2 · Chaly's Bebop PND (Issue #46): el año Y de una zona de carga sobre la banda Mín–Máx de sus 5 años
+    """v0.9.2 · Charlie Parker's Bebop PND (Issue #46): el año Y de una zona de carga sobre la banda Mín–Máx de sus 5 años
     anteriores, con los promedios diarios del paquete PND (nunca datos PML ni otras zonas)."""
     limites, fechas_zona, version = PND["limites"], PND["zonas"], PND["version"]
     with panel:
@@ -1975,11 +1975,11 @@ def selector_anio(anios):
 
 
 def cuerpo_bebop(acumulados, anio, limites, elemento, precio, paleta, fuente, que, sin_dato=()):
-    """Encabezado, gráfica, ficha y CSV de Chaly's Bebop; igual para un nodo PML y para una zona PND."""
+    """Encabezado, gráfica, ficha y CSV de Charlie Parker's Bebop; igual para un nodo PML y para una zona PND."""
     t = estacional.tabla(acumulados, anio)
     r = estacional.resumen(t, acumulados, anio)
     nombre_elemento = elemento.title() if precio == "PND" else elemento
-    st.subheader(f"Chaly's Bebop · {nombre_elemento} · {anio}")
+    st.subheader(f"Charlie Parker's Bebop · {nombre_elemento} · {anio}")
     parcial = r["ultimo_dia"] and r["ultimo_dia"] < date(anio, 12, 31)
     st.markdown(f"{precio} promedio diario (MXN/MWh) por fecha de calendario · {fuente} | **{anio}:** "
                 f"{r['dias_y']} días con dato" + (f", año en curso hasta el {r['ultimo_dia']} (último día de "
@@ -3042,7 +3042,7 @@ if en_solo:
         with st.container(key="cierre", horizontal=True, gap="medium", vertical_alignment="center"):
             st.button("Cerrar detalle", key="volver", icon=":material/close:", on_click=volver_al_mercado)
             with st.container(key="pestanas"):
-                if modo_pnd:  # v0.9.2: histórico o Chaly's Bebop de la zona (Issue #46)
+                if modo_pnd:  # v0.9.2: histórico o Charlie Parker's Bebop de la zona (Issue #46)
                     st.session_state.setdefault("vista_pnd", VISTAS_PND["historico"])
                     st.radio("Vista PND", list(VISTAS_PND.values()), key="vista_pnd", horizontal=True,
                              label_visibility="collapsed")

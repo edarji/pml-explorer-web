@@ -1,5 +1,13 @@
 # Validaciones y aceptación pendiente
 
+## 2026-12-19 · v0.11.3 «Chaly's Bebop» pasa a llamarse «Charlie Parker's Bebop»
+
+Pedido de Lalo: la gráfica de rango anual (vista estacional PML y pestaña PND por zona) se llama ahora
+**Charlie Parker's Bebop**. Cambian el radio de vistas («4. Charlie Parker's Bebop»), la pestaña PND, el
+encabezado de la gráfica, docstrings, README y metodología. No cambian la URL (`vista=estacional`), las claves de
+estado, los nombres de CSV (`pml_bebop_…`, `pnd_bebop_…`) ni ningún cálculo. Las entradas anteriores de este archivo
+conservan el nombre que tenía la vista en su momento.
+
 ## 2026-12-01 · v0.11.2 Cabecera hasta la línea del ticker (Issue #19)
 
 Pedido de Lalo sobre v0.11.1: la toma «central y orquesta» baja hasta el borde superior del ticker. En > 640 px es
