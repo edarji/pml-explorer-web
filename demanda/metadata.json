@@ -18,7 +18,8 @@
  "estados": {
   "ok": "demanda publicada",
   "pendiente": "la hora aún no termina",
-  "sin_dato": "hora terminada sin demanda (o un 0, que no es demanda real)"
+  "sin_dato": "hora terminada sin demanda (o un 0, que no es demanda real)",
+  "no_acreditada": "hora 24 observada pero no acreditada como medición (posible arrastre de la hora 23); demanda vacía"
  },
  "dias": [
   "2026-11-27",
@@ -49,6 +50,6 @@
   "2026-12-23",
   "2026-12-24"
  ],
- "ultima_lectura": "2026-12-24T22:10:06Z",
- "generado_utc": "2026-12-24T22:10:28Z"
+ "ultima_lectura": "2026-12-24T22:54:03Z",
+ "generado_utc": "2026-12-24T22:54:24Z"
 }
