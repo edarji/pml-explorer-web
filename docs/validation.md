@@ -10,6 +10,18 @@ Guatemala Price Explorer. Paquete `gt/` real del 2019-06-01 al 2026-12-23 (2,763
 - **Enlace y CSV:** `?vista=estacional&anio=AAAA`. Un año inválido abre el más reciente. Al volver al histórico, el enlace recupera su forma de siempre (`desde`, `hasta` y `resolucion`). El CSV `gt_poe_bebop_<año>.csv` tiene 365 filas y columnas `poe_usd_mwh_<año>`, `horas_<año>`, banda, años en la banda y fuera de banda.
 - **Pruebas:** `tests/test_gt_bebop.py` tiene 16 pruebas: conciliación con el paquete real, KPI sobre horas comunes, Y que se corta en el último día publicado, Y excluido de su banda, n < 2, huecos, cero y negativos, año inicial, 29 de febrero, día parcial, enlaces, CSV y la app con un paquete ficticio. Las regresiones del Bebop PML/PND y de GT siguen en verde.
 - **Capturas:** `docs/capturas/gt-v0.3-bebop/` a 1440 y 390 px. `scrollWidth` es igual al ancho de la ventana en ambos casos, así que no hay desplazamiento horizontal.
+## 2026-12-24 · Mantenimiento: pruebas del día PND recuperado (2026-05-08) y documentación de versión (Issue #19)
+
+Sin cambios en la app, los paquetes, los cálculos ni los CSV. `main` = `df36808` (v0.11.3 beta).
+
+- **Por qué:** el 2026-05-08 fue «sin dato» (consulta verificada SW-PEND 2026-11-20T12:18:26Z, HTTP 200, `ZERO_RESULTS`, 0 zonas, SHA-256 de la respuesta `626acf4f…c671`; la entrada queda congelada en `tests/fixtures/pnd_dias_sin_dato.json`). CENACE lo devolvió después y el paquete lo publicó el 2026-12-12 (`ced9a79`); el manifiesto vigente tiene `dias_sin_dato = []`. Tres pruebas exigían todavía el hueco y fallaban también en `main`:
+  - `tests/test_ensemble.py::RankingPndReal::test_dia_sin_dato_usa_el_anterior`
+  - `tests/test_estacional_pnd.py::DatosPublicados::test_hueco_del_8_de_mayo_de_2026`
+  - `tests/test_estacional_pnd.py::EnLaApp::test_monterrey_2026` (esperaba el aviso del 2026-05-08)
+- **Ahora, con el paquete publicado:** el 2026-05-08 tiene archivo; el ranking del día da 101 zonas con 24 horas cada una y los mismos promedios que la vista SOLO; en Monterrey el promedio diario del Bebop es igual al de `serie_pnd(..., "diaria")` con 24 horas y la línea 05-07 → 05-09 ya no se parte; el aviso del Bebop nombra solo los días de `dias_sin_dato` reales (hoy ninguno). Si el día volviera a faltar en el manifiesto, las mismas pruebas exigen otra vez el hueco.
+- **Reglas que se conservan con datos sintéticos:** día sin archivo usa el anterior (`RankingPndPrueba`, paquete de prueba con 2026-11-03 sin dato); día sin dato en el Bebop PND = hueco, ni cero ni copia del 7 o del 9, banda de años previos intacta y línea partida (`LogicaPND::test_dia_sin_dato_es_hueco`). Ninguna aserción se borró sin reemplazo y no cambió ninguna lógica económica.
+- **Documentación:** README con el estado al 24-dic (v0.11.3 en `main`; versión visible en vivo según la comprobación del 24-dic 15:22 CDMX, comentario 8046741357 de #19). La nota del 8 de mayo en metodología queda fechada como antecedente.
+- **Pruebas (suite completa, local, Python 3.13):** 399 passed, 5 skipped, 0 failed (antes en `main`: 395 passed, 3 failed).
 
 ## 2026-12-19 · v0.11.3 «Chaly's Bebop» pasa a llamarse «Charlie Parker's Bebop»
 
