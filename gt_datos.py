@@ -133,6 +133,29 @@ def marginales(horario, inicio, fin):
                          "pct_horas": (100 * c.values / c.values.sum()).round(1)})
 
 
+def acumulados_diarios(horario, inicio=None, fin=None):
+    """Issue #60 · Acumuladores diarios para Charlie Parker's Bebop: fecha, suma_poe, horas_validas, promedio.
+
+    Salen del horario validado (horas con dato; nada se rellena). `promedio` = promedio simple de esas horas, la
+    misma cifra que `poe_diario` del paquete y que la serie diaria; la suma no se reconstruye desde promedios.
+    Un día sin horas con dato no tiene fila."""
+    sel = horario if inicio is None else seleccion(horario, inicio, fin)
+    g = sel.dropna(subset=["poe_usd_mwh"]).groupby("fecha")["poe_usd_mwh"]
+    out = pd.DataFrame({"suma_poe": g.sum(), "horas_validas": g.count(), "promedio": g.mean()})
+    return out.rename_axis("fecha").reset_index()
+
+
+def csv_bebop(t, anio):
+    """(bytes, nombre) del CSV de Charlie Parker's Bebop: 365 fechas de calendario, POE de Y, Y−1 y Y−2 (USD/MWh),
+    horas con dato de Y, banda Mín–Máx, años en la banda y fuera de banda. UTF-8 con BOM; celda vacía = sin dato."""
+    import estacional
+    out = estacional.tabla_csv(t, anio, "poe_usd_mwh")
+    for columna in out.columns:
+        if columna.startswith("poe_usd_mwh_") or columna.startswith("banda_m"):
+            out[columna] = out[columna].round(2)
+    return out.to_csv(index=False).encode("utf-8-sig"), f"gt_poe_bebop_{anio}.csv"
+
+
 def dias_sin_dato(meta, inicio, fin):
     return [d for d in meta.get("dias_sin_dato", []) if str(inicio) <= d <= str(fin)]
 
@@ -168,6 +191,18 @@ def csv(horario, inicio, fin, resolucion):
     return out.to_csv(index=False).encode("utf-8-sig"), nombre
 
 
+def leer_vista(params, anios):
+    """(vista, anio) desde ?vista=estacional&anio=AAAA. Sin `vista` (o con otra) es el histórico de siempre;
+    un año fuera de los disponibles se ignora (None: la app usa el más reciente)."""
+    if params.get("vista") != "estacional":
+        return "historico", None
+    try:
+        anio = int(params.get("anio", ""))
+    except ValueError:
+        anio = None
+    return "estacional", (anio if anio in anios else None)
+
+
 def leer_url(params, lim):
     """(inicio, fin, resolucion) válidos desde ?desde=&hasta=&resolucion=, o None en lo que falte o no sirva."""
     def fecha(clave):
@@ -183,5 +218,8 @@ def leer_url(params, lim):
     return inicio, fin, (res if res in RESOLUCIONES else None)
 
 
-def escribir_url(inicio, fin, resolucion):
+def escribir_url(inicio, fin, resolucion, vista="historico", anio=None):
+    """Parámetros del enlace. El histórico conserva su forma de siempre; el Bebop solo lleva vista y año."""
+    if vista == "estacional":
+        return {"vista": "estacional", "anio": str(anio)}
     return {"desde": str(inicio), "hasta": str(fin), "resolucion": resolucion}

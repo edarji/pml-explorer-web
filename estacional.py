@@ -13,6 +13,9 @@ Funciones puras (sin Streamlit ni DuckDB), como `yoy.py` y `rangos.py`. Reciben 
 - **Fuera de banda**: Y por encima del máximo o por debajo del mínimo, solo donde la banda existe (n ≥ 2).
 - Nada se interpola ni se extrapola: Y termina en el último día publicado.
 
+GT · Charlie Parker's Bebop del POE de Guatemala (Issue #60): acumuladores con `suma_poe` (USD/MWh) y `promedio` (promedio
+simple de las horas con dato del horario validado, sin redondear, igual al `poe_diario` publicado). Lo demás no cambia.
+
 v0.9.2 · También PND por zona de carga (Issue #46). Los acumuladores pueden traer `suma_pml` (PML) o `suma_pnd` (PND);
 con una columna `promedio` (PND: `ROUND(AVG(pnd), 2)`, la misma fórmula que `pnd.serie_pnd` diaria) ese es el precio
 del día. Sin ella (PML) el precio es `suma / horas_validas` redondeado, como siempre: los resultados PML no cambian.
@@ -47,8 +50,11 @@ def anios_disponibles(primera, ultima):
 
 
 def suma(acumulados):
-    """La suma diaria de precios: `suma_pml` (PML) o `suma_pnd` (PND)."""
-    return acumulados["suma_pml"] if "suma_pml" in acumulados else acumulados["suma_pnd"]
+    """La suma diaria de precios: `suma_pml` (PML), `suma_pnd` (PND) o `suma_poe` (POE de Guatemala)."""
+    for columna in ("suma_pml", "suma_pnd", "suma_poe"):
+        if columna in acumulados:
+            return acumulados[columna]
+    raise KeyError("los acumuladores no traen suma_pml, suma_pnd ni suma_poe")
 
 
 def precio_diario(acumulados):

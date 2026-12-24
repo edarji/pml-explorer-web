@@ -1,5 +1,15 @@
 # Validaciones y aceptación pendiente
 
+## 2026-12-24 · GT v0.3 beta · Charlie Parker's Bebop · POE (Issue #60)
+
+Guatemala Price Explorer. Paquete `gt/` real del 2019-06-01 al 2026-12-23 (2,763 días, 24 horas cada uno, sin días sin dato declarados). Sin descarga ni pipeline nuevos; México sin cambios de cálculo.
+
+- **Datos:** `gt_datos.acumulados_diarios` saca `suma_poe`, `horas_validas` y `promedio` del horario validado. Contra `poe_diario` publicado: 2,763 de 2,763 fechas, mismas horas y diferencia máxima de promedio 0.0. También es igual a la serie diaria de la vista histórica. El promedio no se redondea; se muestra con 2 decimales.
+- **Lógica:** `estacional.py` acepta `suma_poe` (además de `suma_pml` y `suma_pnd`). Las salidas PML y PND no cambian.
+- **2026:** la banda usa 2021–2025 (5 de 5 años); 357 días con dato hasta el 2026-12-23; 151 días sobre la banda y 14 bajo ella. El promedio de 2026 contra 2025, ponderado por horas sobre 357 fechas comunes, es 129.20 contra 85.61 USD/MWh, y coincide con el cálculo a mano sobre las horas. Para 2019, el año inicial, no hay banda ni Y−1/Y−2.
+- **Enlace y CSV:** `?vista=estacional&anio=AAAA`. Un año inválido abre el más reciente. Al volver al histórico, el enlace recupera su forma de siempre (`desde`, `hasta` y `resolucion`). El CSV `gt_poe_bebop_<año>.csv` tiene 365 filas y columnas `poe_usd_mwh_<año>`, `horas_<año>`, banda, años en la banda y fuera de banda.
+- **Pruebas:** `tests/test_gt_bebop.py` tiene 16 pruebas: conciliación con el paquete real, KPI sobre horas comunes, Y que se corta en el último día publicado, Y excluido de su banda, n < 2, huecos, cero y negativos, año inicial, 29 de febrero, día parcial, enlaces, CSV y la app con un paquete ficticio. Las regresiones del Bebop PML/PND y de GT siguen en verde.
+- **Capturas:** `docs/capturas/gt-v0.3-bebop/` a 1440 y 390 px. `scrollWidth` es igual al ancho de la ventana en ambos casos, así que no hay desplazamiento horizontal.
 ## 2026-12-24 · Mantenimiento: pruebas del día PND recuperado (2026-05-08) y documentación de versión (Issue #19)
 
 Sin cambios en la app, los paquetes, los cálculos ni los CSV. `main` = `df36808` (v0.11.3 beta).

@@ -20,10 +20,11 @@ import streamlit as st
 
 import gt_curva as gcv
 import gt_datos as gd
+import estacional
 import gt_ticker as gtk
 import rangos
 
-VERSION_APP = "v0.2 beta"
+VERSION_APP = "v0.3 beta"
 RAIZ = Path(__file__).resolve().parent
 ASSETS = RAIZ / "assets"
 SITIO_MERCADOS = "https://edarji.net/mercados/"
@@ -32,6 +33,7 @@ DIAS_CON_MARCA_DIARIA = 62
 RANGOS = {"Último día": "1D", "Últimos 7 días": "7D", "Mes en curso": "Mes", "Año en curso": "YTD"}
 GRANULARIDAD = {"horaria": "Horaria", "diaria": "Diaria", "mensual": "Mensual"}
 TITULO = {"horaria": "POE horario", "diaria": "POE promedio diario", "mensual": "POE promedio mensual"}
+VISTAS = {"historico": "Histórico", "estacional": "Charlie Parker's Bebop"}   # Issue #60
 
 
 # ------------------------------------------------------------------ piezas compartidas con app.py
@@ -57,6 +59,15 @@ def constante_de_app(nombre):
 EJE = constante_de_app("EJE") or "#3A3A3C"
 REJILLA = constante_de_app("REJILLA") or "#26262A"
 TEXTO_2 = constante_de_app("TEXTO_GRAFITO_2") or "#A1A1A6"
+CERO = constante_de_app("CERO") or "#8E8E93"
+FONDO = constante_de_app("FONDO") or "#111113"
+EJE_Y_ANCHO = 52   # igual que app.EJE_Y_ANCHO: la gráfica y la franja de fuera de banda comparten eje
+# Charlie Parker's Bebop (Issue #60): misma paleta que el Bebop PML de app.py; Y en el ámbar del POE.
+PALETA_BEBOP = {"y": AMBAR, "y_1": constante_de_app("Y1_BEBOP") or "#7C97B8",
+                "y_2": constante_de_app("Y2_BEBOP") or "#6E737B", "banda": constante_de_app("BANDA_BEBOP") or "#2A3340"}
+ARRIBA_BEBOP = constante_de_app("ARRIBA_BEBOP") or "#FF453A"
+ABAJO_BEBOP = constante_de_app("ABAJO_BEBOP") or "#30D158"
+ALTO_BEBOP = 320
 
 
 def franja():
@@ -161,6 +172,145 @@ def grafica_perfil(p):
            alt.Tooltip("dias:Q", title="Días con dato")]
     barras = alt.Chart(p).mark_bar(color=AMBAR, cornerRadiusTopLeft=2, cornerRadiusTopRight=2).encode(x=x, y=y, tooltip=tip)
     return configurar(barras.properties(height=220))
+
+
+# ------------------------------------------------------------------ Charlie Parker's Bebop · POE (Issue #60)
+
+def grafica_bebop(t, anio):
+    """Banda Mín–Máx (n ≥ 2), Y−2 y Y−1 tenues, Y fuerte; recuadro por fecha de calendario. Igual que
+    app.grafica_bebop (Bebop PML/PND), con USD/MWh y la paleta de GT; la lógica de la tabla es estacional.py."""
+    meses = (constante_de_app("LOCALE_ES") or {}).get("time", {}).get("shortMonths") or \
+        ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
+    t = t.copy()
+    t["fecha_txt"] = t["eje"].dt.day.astype(str) + " " + t["eje"].dt.month.map(dict(enumerate(meses, start=1)))
+    for columna in ("y", "y_1", "y_2", "banda_min", "banda_max"):
+        t[f"{columna}_txt"] = t[columna].map(usd)
+    t["n_txt"] = [f"{n} ({a})" if n else "0" for n, a in zip(t["n"], t["anios_banda"])]
+    t["horas_txt"] = [("—" if pd.isna(h) else f"{int(h)}/24" + ("" if h >= 24 else " · día parcial"))
+                      for h in t["horas_y"]]
+    t["fuera_txt"] = t["fuera"].map({"arriba": "por encima del máximo", "abajo": "por debajo del mínimo"}).fillna("—")
+    dominio = alt.Scale(domain=[t["eje"].min().isoformat(), t["eje"].max().isoformat()])
+    eje_x = alt.X("eje:T", title=None, scale=dominio, axis=alt.Axis(grid=False, domain=False, tickColor=EJE,
+                                                                    format="%b", tickCount={"interval": "month",
+                                                                                            "step": 1}))
+    eje_y = alt.Axis(orient="right", domain=False, ticks=False, gridColor=REJILLA, tickCount=5,
+                     minExtent=EJE_Y_ANCHO, maxExtent=EJE_Y_ANCHO)
+    capas = []
+    banda = t.assign(tramo=estacional.tramos(t, "banda_min")).dropna(subset=["banda_min"])
+    if len(banda):
+        capas.append(alt.Chart(banda).mark_area(color=PALETA_BEBOP["banda"], opacity=.75).encode(
+            x=eje_x, y=alt.Y("banda_min:Q", title=None, scale=alt.Scale(zero=False), axis=eje_y),
+            y2="banda_max:Q", detail="tramo:N"))
+    for columna, ancho, opacidad in (("y_2", 1.3, .85), ("y_1", 1.4, .9), ("y", 2.75, 1)):
+        serie = t.assign(tramo=estacional.tramos(t, columna)).dropna(subset=[columna])
+        if len(serie):
+            capas.append(alt.Chart(serie).mark_line(color=PALETA_BEBOP[columna], strokeWidth=ancho,
+                                                    opacity=opacidad).encode(
+                x=eje_x, y=alt.Y(f"{columna}:Q", title=None, scale=alt.Scale(zero=False), axis=eje_y),
+                detail="tramo:N"))
+    if t[["y", "y_1", "y_2", "banda_min"]].min().min() < 0:   # con negativos, el cero ayuda a leer el signo
+        capas.append(alt.Chart(t).mark_rule(color=CERO, strokeWidth=1, strokeDash=[4, 3]).encode(y=alt.datum(0)))
+    recuadro = [alt.Tooltip("fecha_txt:N", title="Fecha"), alt.Tooltip("y_txt:N", title=f"Y · {anio} (USD/MWh)"),
+                alt.Tooltip("horas_txt:N", title=f"Horas con dato {anio}"),
+                alt.Tooltip("y_1_txt:N", title=f"Y−1 · {anio - 1}"), alt.Tooltip("y_2_txt:N", title=f"Y−2 · {anio - 2}"),
+                alt.Tooltip("banda_min_txt:N", title="Mínimo de la banda"),
+                alt.Tooltip("banda_max_txt:N", title="Máximo de la banda"),
+                alt.Tooltip("n_txt:N", title="Años en la banda"), alt.Tooltip("fuera_txt:N", title=f"{anio} fuera de banda")]
+    cerca = alt.selection_point(on="pointerover", nearest=True, fields=["eje"], empty=False, clear="pointerout")
+    capas.append(alt.Chart(t).mark_rule(color=TEXTO_2, strokeWidth=1).encode(
+        x=eje_x, opacity=alt.condition(cerca, alt.value(.5), alt.value(0)), tooltip=recuadro).add_params(cerca))
+    capas.append(alt.Chart(t.dropna(subset=["y"])).mark_point(size=60, filled=True, color=PALETA_BEBOP["y"],
+                                                              stroke=FONDO, strokeWidth=1.5).encode(
+        x=eje_x, y=alt.Y("y:Q", title=None, scale=alt.Scale(zero=False), axis=eje_y),
+        opacity=alt.condition(cerca, alt.value(1), alt.value(0))))
+    st.altair_chart(configurar(alt.layer(*capas).properties(height=ALTO_BEBOP)), width="stretch")
+    fuera = t.dropna(subset=["fuera"])
+    if len(fuera):   # franja angosta bajo la gráfica, con el mismo eje: rojo arriba, verde abajo
+        x_franja = alt.X("eje:T", title=None, axis=None, scale=dominio)
+        recuadro_f = [alt.Tooltip("fecha_txt:N", title="Fecha"), alt.Tooltip("y_txt:N", title=f"Y · {anio}"),
+                      alt.Tooltip("banda_min_txt:N", title="Mínimo de la banda"),
+                      alt.Tooltip("banda_max_txt:N", title="Máximo de la banda"),
+                      alt.Tooltip("fuera_txt:N", title="Fuera de banda")]
+        franjas = [alt.Chart(fuera[fuera["fuera"] == lado]).mark_rule(color=color, strokeWidth=2).encode(
+            x=x_franja, y=alt.value(arriba), y2=alt.value(arriba + 12), tooltip=recuadro_f)
+            for lado, color, arriba in (("arriba", ARRIBA_BEBOP, 2), ("abajo", ABAJO_BEBOP, 18))
+            if (fuera["fuera"] == lado).any()]
+        fondo = alt.Chart(pd.DataFrame({"y": [0]})).mark_rule(opacity=0).encode(y=alt.value(0))
+        st.altair_chart(configurar(alt.layer(fondo, *franjas).properties(height=32, padding={
+            "left": 5, "right": EJE_Y_ANCHO + 3})), width="stretch")
+        st.caption(f"{anio} fuera de banda, día por día: rojo arriba si el POE promedio diario superó el máximo de los "
+                   "años anteriores en esa fecha; verde abajo si quedó bajo el mínimo. Solo cuenta fechas con banda.")
+
+
+def leyenda_bebop(anio, referencia, n_max, t):
+    muestra = lambda color, alto, texto: f'<span><i style="background:{color};height:{alto}px"></i>{texto}</span>'
+    ventana = f"{anio - estacional.VENTANA}–{anio - 1}"
+    banda = (f"Banda Mín–Máx {ventana}: {n_max} de {estacional.VENTANA} años con dato ({', '.join(map(str, referencia))})"
+             if n_max >= estacional.MIN_ANIOS_BANDA else
+             f"Sin banda: {'un año' if n_max == 1 else 'ningún año'} de {ventana} con dato (hacen falta 2)")
+    st.markdown('<div class="bebop-leyenda">' + muestra(PALETA_BEBOP["y"], 3, f"<b>{anio}</b> (Y)")
+                + muestra(PALETA_BEBOP["y_1"], 2, f"{anio - 1}" + ("" if t["y_1"].notna().any() else " sin dato"))
+                + muestra(PALETA_BEBOP["y_2"], 2, f"{anio - 2}" + ("" if t["y_2"].notna().any() else " sin dato"))
+                + muestra(PALETA_BEBOP["banda"], 9, banda) + '</div>', unsafe_allow_html=True)
+
+
+@st.cache_data(max_entries=16, show_spinner=False)
+def acumulados_bebop(clave, anio):
+    """Acumuladores diarios de Y−5 a Y del horario validado, en caché por año y huella del paquete."""
+    paquete = cargar(clave)
+    inicio, fin = estacional.rango_consulta(anio, gd.limites(paquete["metadata"]))
+    return gd.acumulados_diarios(paquete["poe_horario"], inicio, fin)
+
+
+def vista_bebop(clave, anio):
+    """Charlie Parker's Bebop · POE (USD/MWh): el año Y sobre la banda Mín–Máx de sus 5 años anteriores."""
+    acumulados = acumulados_bebop(clave, anio)
+    t = estacional.tabla(acumulados, anio)
+    r = estacional.resumen(t, acumulados, anio)
+    st.subheader(f"Charlie Parker's Bebop · POE · {anio}")
+    parcial = r["ultimo_dia"] and r["ultimo_dia"] < datetime(anio, 12, 31).date()
+    st.markdown(f"POE promedio diario (USD/MWh) por fecha de calendario · AMM · POE de posdespacho · preliminar | "
+                f"**{anio}:** {r['dias_y']} días con dato" + (f", hasta el {r['ultimo_dia']} (último día de operación "
+                                                              "publicado)" if parcial else ""))
+    sin_dato = [d for d in META.get("dias_sin_dato", []) if d[:4] in {str(anio), str(anio - 1), str(anio - 2)}]
+    if sin_dato:
+        st.caption(f"Días sin dato publicado: {', '.join(sin_dato)}. Son huecos en su línea (no cero ni relleno).")
+    with st.container(key="tarjeta"):
+        izq, der = st.columns([3.2, 1], gap="large")
+        with izq:
+            leyenda_bebop(anio, r["anios_referencia"], r["n_max"], t)
+            grafica_bebop(t, anio)
+        with der, st.container(key="ficha"):
+            st.metric("Días sobre la banda", f"{r['arriba']:,}",
+                      help="POE promedio diario por encima del máximo de los años anteriores en esa fecha. Solo cuenta "
+                           "fechas con banda (2 o más años con dato).")
+            st.metric("Días bajo la banda", f"{r['abajo']:,}",
+                      help="POE promedio diario por debajo del mínimo de los años anteriores en esa fecha.")
+            st.metric("Años en la banda", f"{r['n_max']} de {estacional.VENTANA}",
+                      help=f"Años de Y−5 a Y−1 con dato publicado. El paquete público empieza el {LIM['desde']}: "
+                           "no hay años anteriores que sumar.")
+            cambio = None if r["promedio_y"] is None else round(r["promedio_y"] - r["promedio_y_1"], 2)
+            st.metric(f"Promedio {anio} vs {anio - 1}", usd(r["promedio_y"]),
+                      None if cambio is None else f"{cambio:+,.2f} vs {usd(r['promedio_y_1'])}", delta_color="inverse",
+                      help=f"USD/MWh, ponderado por horas sobre las {r['dias_comunes']} fechas de calendario con dato "
+                           f"en {anio} y en {anio - 1} (mismas fechas). No promedia promedios.")
+            st.markdown(fila("Fechas con banda", f"{r['dias_con_banda']} de {r['dias_y']}"), unsafe_allow_html=True)
+    if r["n_max"] < estacional.VENTANA:
+        st.caption(f"Banda histórica: hasta {r['n_max']} de {estacional.VENTANA} años disponibles. Cada fecha usa solo "
+                   "los años con dato ese día (su número aparece en el recuadro); no se inventan años.")
+    st.caption("La banda son el mínimo y el máximo de los POE promedio diarios de los años anteriores en cada fecha: un "
+               "rango histórico descriptivo, no un intervalo de confianza ni un pronóstico. El 29 de febrero no se "
+               "muestra (no tiene par en los años no bisiestos; las demás vistas lo conservan). Sin datos no hay línea: "
+               "nada se interpola ni se completa a futuro. Promedio diario = promedio simple de las horas con dato.")
+    datos, nombre = gd.csv_bebop(t, anio)
+    c1, c2, c3 = st.columns([1.3, 1, 3])
+    c1.download_button("Descargar CSV · Bebop", datos, file_name=nombre, mime="text/csv", icon=":material/download:",
+                       key="csv_bebop")
+    with c2.popover("Enlace de esta consulta", icon=":material/link:"):
+        st.code("?" + "&".join(f"{k}={v}" for k, v in gd.escribir_url(None, None, None, "estacional", anio).items()),
+                language=None)
+    c3.caption(f"{nombre} · 365 filas (sin 29 de febrero) · USD/MWh · AMM, POE de posdespacho preliminar · una "
+               "celda vacía es «sin dato», nunca cero.")
 
 
 @st.cache_data(max_entries=1, show_spinner=False)
@@ -299,6 +449,63 @@ def ver_dia(dia):
     st.session_state.resolucion = "horaria"
 
 
+def vista_historico(inicio, fin, resolucion):
+    """POE histórico del rango (vista de siempre): gráfica, ficha, CSV, perfil horario y generador marginal."""
+    e = gd.estadisticas(H, inicio, fin)
+    if e["horas"] == 0:
+        st.warning("No hay datos publicados en el rango elegido.")
+        st.stop()
+    s = gd.serie(H, inicio, fin, resolucion)
+    dia = gd.estadisticas(H, fin, fin)
+
+    with st.container(key="tarjeta"):
+        izq, der = st.columns([3.2, 1], gap="large")
+        with izq:
+            st.markdown(f"**{TITULO[resolucion]} (USD/MWh)** · {inicio} a {fin}")
+            st.altair_chart(grafica_poe(s, resolucion), width="stretch")
+            if resolucion != "horaria":
+                st.caption("Línea: promedio simple de las horas con dato. Banda: extremos horarios (mínimo y máximo) de cada "
+                           "periodo, no un intervalo de confianza.")
+        with der, st.container(key="ficha"):
+            st.markdown(barra_rango("Rango horario del periodo", e["minimo"], e["maximo"], e["promedio"])
+                        + (barra_rango(f"Rango del {fin}", dia["minimo"], dia["maximo"], dia["promedio"])
+                           if dia["horas"] else ""), unsafe_allow_html=True)
+            st.metric("Promedio horario", usd(e["promedio"]), help="Promedio simple de las horas con dato, en USD/MWh.")
+            st.metric("Mediana horaria", usd(e["mediana"]))
+            st.metric("Mínimo horario", usd(e["minimo"]))
+            st.metric("Máximo horario", usd(e["maximo"]))
+            st.metric("Horas con POE ≤ 0", f"{e['horas_cero_o_negativas']:,}")
+            st.markdown(fila("Desv. estándar", usd(e["desviacion"])) + fila("Percentil 10", usd(e["p10"]))
+                        + fila("Percentil 90", usd(e["p90"])) + fila("Cobertura", f"{e['cobertura_pct']}%"),
+                        unsafe_allow_html=True)
+
+    datos, nombre = gd.csv(H, inicio, fin, resolucion)
+    c1, c2, c3 = st.columns([1.3, 1, 3])
+    c1.download_button(f"Descargar CSV · {GRANULARIDAD[resolucion].lower()}", datos, file_name=nombre, mime="text/csv",
+                       icon=":material/download:")
+    with c2.popover("Enlace de esta consulta", icon=":material/link:"):
+        st.code("?" + "&".join(f"{k}={v}" for k, v in gd.escribir_url(inicio, fin, resolucion).items()), language=None)
+    c3.caption(f"Indicadores sobre {e['horas']:,} de {e['horas_rango']:,} horas del rango, en USD/MWh. Hora = inicio "
+               "del intervalo (00:00–01:00 … 23:00–24:00), hora de Guatemala (UTC−6). Nada se rellena.")
+    faltan = gd.dias_sin_dato(META, inicio, fin)
+    if faltan:
+        st.info(f"{len(faltan)} días sin dato publicado en el rango: {', '.join(faltan[:10])}{' …' if len(faltan) > 10 else ''}")
+
+    with st.container(key="tarjeta_curvas"):
+        perfil_col, marg_col = st.columns([1.6, 1], gap="large")
+        with perfil_col:
+            st.markdown("**Perfil horario** · POE promedio por hora del día en el rango (USD/MWh)")
+            st.altair_chart(grafica_perfil(gd.perfil_horario(H, inicio, fin)), width="stretch")
+        with marg_col:
+            st.markdown("**Generador marginal** · frecuencia de marginalidad: proporción de las horas con dato en que cada "
+                        "central fijó el POE (10 más frecuentes). No es participación en la generación.")
+            st.dataframe(gd.marginales(H, inicio, fin).head(10), hide_index=True, width="stretch", height=230,
+                         column_config={"generador_marginal": "Central", "horas": st.column_config.NumberColumn("Horas"),
+                                        "pct_horas": st.column_config.ProgressColumn("% horas", format="%.1f%%",
+                                                                                     min_value=0, max_value=100)})
+    return s
+
+
 # ------------------------------------------------------------------ página
 st.set_page_config(page_title="Guatemala Price Explorer", page_icon=str(ASSETS / "logo.svg"), layout="wide",
                    initial_sidebar_state="collapsed")
@@ -336,6 +543,11 @@ if "desde" not in st.session_state:
     st.session_state.desde, st.session_state.hasta = (u_ini, u_fin) if u_ini and u_fin else \
         rangos.rango_rapido("Últimos 7 días", LIM)
     st.session_state.resolucion = u_res
+ANIOS = estacional.anios_disponibles(LIM["desde"], LIM["hasta"])
+if "vista_gt" not in st.session_state:
+    u_vista, u_anio = gd.leer_vista(dict(st.query_params), ANIOS)
+    st.session_state.vista_gt = VISTAS[u_vista]
+    st.session_state.anio_gt = u_anio or ANIOS[0]
 ajustar_resolucion()
 
 estado, esperado = gd.frescura(META, datetime.now(gd.ZONA_GT))
@@ -384,69 +596,34 @@ if f:
                       args=(f["dia"],), help=f"Mayor POE horario del {f['dia']} (USD/MWh). Abre ese día en horaria.")
 
 inicio, fin, resolucion = st.session_state.desde, st.session_state.hasta, st.session_state.resolucion
-if inicio > fin:
+with st.container(key="vista_selector", horizontal=True, vertical_alignment="center", gap="medium"):
+    st.radio("Vista", list(VISTAS.values()), key="vista_gt", horizontal=True, label_visibility="collapsed",
+             width="content")
+    VISTA = next(k for k, v in VISTAS.items() if v == st.session_state.vista_gt)
+    if VISTA == "estacional":
+        st.radio("Año (Y)", ANIOS, key="anio_gt", horizontal=True, width="content",
+                 help="El año que se compara. La banda usa los 5 años anteriores (Y−5 a Y−1), nunca Y.")
+        st.caption("Año calendario completo: 1D, 7D, Mes, YTD y «Fechas» no cambian esta vista.")
+if inicio > fin and VISTA == "historico":
     st.error("La fecha «Desde» debe ser anterior a «Hasta».")
     st.stop()
-st.query_params.update(gd.escribir_url(inicio, fin, resolucion))
+_url = gd.escribir_url(inicio, fin, resolucion, VISTA, st.session_state.get("anio_gt"))
+if dict(st.query_params) != _url:
+    st.query_params.from_dict(_url)   # reemplaza: al volver al histórico no queda «vista» en el enlace
 
-e = gd.estadisticas(H, inicio, fin)
-if e["horas"] == 0:
-    st.warning("No hay datos publicados en el rango elegido.")
-    st.stop()
-s = gd.serie(H, inicio, fin, resolucion)
-dia = gd.estadisticas(H, fin, fin)
+if VISTA == "estacional":
+    vista_bebop(gd.huella(gd.GT_DIR) + VERSION_APP, st.session_state.anio_gt)
+    s = None
+else:
+    s = vista_historico(inicio, fin, resolucion)
 
-with st.container(key="tarjeta"):
-    izq, der = st.columns([3.2, 1], gap="large")
-    with izq:
-        st.markdown(f"**{TITULO[resolucion]} (USD/MWh)** · {inicio} a {fin}")
-        st.altair_chart(grafica_poe(s, resolucion), width="stretch")
-        if resolucion != "horaria":
-            st.caption("Línea: promedio simple de las horas con dato. Banda: extremos horarios (mínimo y máximo) de cada "
-                       "periodo, no un intervalo de confianza.")
-    with der, st.container(key="ficha"):
-        st.markdown(barra_rango("Rango horario del periodo", e["minimo"], e["maximo"], e["promedio"])
-                    + (barra_rango(f"Rango del {fin}", dia["minimo"], dia["maximo"], dia["promedio"])
-                       if dia["horas"] else ""), unsafe_allow_html=True)
-        st.metric("Promedio horario", usd(e["promedio"]), help="Promedio simple de las horas con dato, en USD/MWh.")
-        st.metric("Mediana horaria", usd(e["mediana"]))
-        st.metric("Mínimo horario", usd(e["minimo"]))
-        st.metric("Máximo horario", usd(e["maximo"]))
-        st.metric("Horas con POE ≤ 0", f"{e['horas_cero_o_negativas']:,}")
-        st.markdown(fila("Desv. estándar", usd(e["desviacion"])) + fila("Percentil 10", usd(e["p10"]))
-                    + fila("Percentil 90", usd(e["p90"])) + fila("Cobertura", f"{e['cobertura_pct']}%"),
-                    unsafe_allow_html=True)
-
-datos, nombre = gd.csv(H, inicio, fin, resolucion)
-c1, c2, c3 = st.columns([1.3, 1, 3])
-c1.download_button(f"Descargar CSV · {GRANULARIDAD[resolucion].lower()}", datos, file_name=nombre, mime="text/csv",
-                   icon=":material/download:")
-with c2.popover("Enlace de esta consulta", icon=":material/link:"):
-    st.code("?" + "&".join(f"{k}={v}" for k, v in gd.escribir_url(inicio, fin, resolucion).items()), language=None)
-c3.caption(f"Indicadores sobre {e['horas']:,} de {e['horas_rango']:,} horas del rango, en USD/MWh. Hora = inicio "
-           "del intervalo (00:00–01:00 … 23:00–24:00), hora de Guatemala (UTC−6). Nada se rellena.")
-faltan = gd.dias_sin_dato(META, inicio, fin)
-if faltan:
-    st.info(f"{len(faltan)} días sin dato publicado en el rango: {', '.join(faltan[:10])}{' …' if len(faltan) > 10 else ''}")
-
-with st.container(key="tarjeta_curvas"):
-    perfil_col, marg_col = st.columns([1.6, 1], gap="large")
-    with perfil_col:
-        st.markdown("**Perfil horario** · POE promedio por hora del día en el rango (USD/MWh)")
-        st.altair_chart(grafica_perfil(gd.perfil_horario(H, inicio, fin)), width="stretch")
-    with marg_col:
-        st.markdown("**Generador marginal** · frecuencia de marginalidad: proporción de las horas con dato en que cada "
-                    "central fijó el POE (10 más frecuentes). No es participación en la generación.")
-        st.dataframe(gd.marginales(H, inicio, fin).head(10), hide_index=True, width="stretch", height=230,
-                     column_config={"generador_marginal": "Central", "horas": st.column_config.NumberColumn("Horas"),
-                                    "pct_horas": st.column_config.ProgressColumn("% horas", format="%.1f%%",
-                                                                                 min_value=0, max_value=100)})
 
 if gcv.disponible():  # GT v0.2: aparece con gt/oferta/curva_oferta.parquet (versión anónima); GT_CURVA_OFERTA=0 la apaga
     tarjeta_merito()
 
-with st.expander("Tabla de la gráfica"):
-    st.dataframe(s.drop(columns=["generador_marginal"], errors="ignore"), hide_index=True, width="stretch")
+if s is not None:
+    with st.expander("Tabla de la gráfica"):
+        st.dataframe(s.drop(columns=["generador_marginal"], errors="ignore"), hide_index=True, width="stretch")
 
 fuente = META["fuente"]
 st.markdown(f"**Fuente:** [{fuente['nombre']}]({fuente['url']}). {fuente['nota']}")
