@@ -1,7 +1,9 @@
 """v0.9.2 · Charlie Parker's Bebop 🎷 para zonas de carga PND (Issue #46).
 
 - Datos: `pnd.acumulados_diarios_pnd` da exactamente el promedio diario y las horas de `pnd.serie_pnd(..., "diaria")`
-  (todas las fechas del paquete, varias zonas). El 8 de mayo de 2026 (sin dato) es un hueco; el 29 de febrero sale.
+  (todas las fechas del paquete, varias zonas). El 8 de mayo de 2026, «sin dato» en noviembre y recuperado en diciembre
+  de 2026 (ced9a79), concilia con el diario y sus 24 horas; el 29 de febrero sale.
+- Un día sin dato (sintético) es un hueco: ni cero ni copia del día vecino, y la línea se parte.
 - Lógica pura con acumuladores PND sintéticos: negativos, la columna `promedio` manda, zonas con 0 o 1 años.
 - Enlace `modalidad=pnd&zona=…&vista=estacional&anio=…`; un enlace PND sin `vista` sigue abriendo el histórico.
 - En la app: Monterrey 2026 con banda 2023–2025 (3 de 5), línea Y azul PND, CSV `pnd_bebop_<zona>_<año>.csv`.
@@ -42,6 +44,7 @@ class DatosPublicados(unittest.TestCase):
     def setUpClass(cls):
         m = pnd.metadata_pnd()
         cls.desde, cls.hasta = date.fromisoformat(m["desde"]), date.fromisoformat(m["hasta"])
+        cls.sin_dato = pnd.inspeccionar_pnd()["dias_sin_dato"]
 
     def test_igual_que_serie_pnd_diaria(self):
         for zona in ("MONTERREY", "VDM CENTRO", "RIVIERA MAYA", "CABORCA"):
@@ -53,16 +56,25 @@ class DatosPublicados(unittest.TestCase):
                 self.assertEqual(a["promedio"].tolist(), s["pnd_promedio"].tolist())  # exacto, sin tolerancia
                 self.assertEqual(a["horas_validas"].tolist(), s["horas"].tolist())
 
-    def test_hueco_del_8_de_mayo_de_2026(self):
+    def test_8_de_mayo_de_2026_recuperado(self):
+        """Antes sin dato (ZERO_RESULTS, nov 2026); recuperado en ced9a79. Si volviera a faltar, debe ser hueco."""
         a = pnd.acumulados_diarios_pnd("MONTERREY", date(2026, 5, 1), date(2026, 5, 31))
         fechas = set(pd.to_datetime(a["fecha"]).dt.date)
-        self.assertNotIn(date(2026, 5, 8), fechas)
         self.assertIn(date(2026, 5, 7), fechas)
         self.assertIn(date(2026, 5, 9), fechas)
         t = es.tabla(a, 2026)
-        self.assertTrue(pd.isna(fila(t, "05-08")["y"]))  # ni cero ni copia del 7 o del 9
+        if date(2026, 5, 8) in self.sin_dato:
+            self.assertNotIn(date(2026, 5, 8), fechas)
+            self.assertTrue(pd.isna(fila(t, "05-08")["y"]))
+            return
+        dia = a[pd.to_datetime(a["fecha"]).dt.date == date(2026, 5, 8)].iloc[0]
+        s = pnd.serie_pnd("MONTERREY", date(2026, 5, 8), date(2026, 5, 8), "diaria").iloc[0]
+        self.assertEqual(int(dia["horas_validas"]), 24)
+        self.assertEqual(dia["promedio"], s["pnd_promedio"])  # el mismo número que el histórico diario
+        self.assertEqual(int(s["horas"]), 24)
+        self.assertEqual(fila(t, "05-08")["y"], dia["promedio"])
         tramos = es.tramos(t, "y")
-        self.assertNotEqual(tramos[t["mes_dia"] == "05-07"].iloc[0], tramos[t["mes_dia"] == "05-09"].iloc[0])
+        self.assertEqual(tramos[t["mes_dia"] == "05-07"].iloc[0], tramos[t["mes_dia"] == "05-09"].iloc[0])
 
     def test_29_de_febrero_fuera_y_1_de_marzo_en_su_lugar(self):
         a = pnd.acumulados_diarios_pnd("MONTERREY", date(2024, 1, 1), date(2024, 12, 31))
@@ -114,6 +126,17 @@ class LogicaPND(unittest.TestCase):
         self.assertEqual(int(fila(t, "06-01")["n"]), 1)
         self.assertTrue(pd.isna(fila(t, "06-01")["banda_min"]))  # una observación no es un rango
         self.assertIsNone(fila(t, "06-01")["fuera"])
+
+    def test_dia_sin_dato_es_hueco(self):
+        """Lo que antes probaba el 8 de mayo real, ahora con datos sintéticos: ni cero ni copia, línea partida."""
+        a = acumulados_pnd({"2026-05-07": (480.0, 24), "2026-05-09": (-12.5, 24), "2025-05-08": (300.0, 24),
+                            "2024-05-08": (310.0, 24)})
+        t = es.tabla(a, 2026)
+        mayo8 = fila(t, "05-08")
+        self.assertTrue(pd.isna(mayo8["y"]))  # ni 0 ni 480 ni −12.5
+        self.assertEqual((mayo8["y_1"], mayo8["banda_min"], mayo8["banda_max"]), (300.0, 300.0, 310.0))
+        tramos = es.tramos(t, "y")
+        self.assertNotEqual(tramos[t["mes_dia"] == "05-07"].iloc[0], tramos[t["mes_dia"] == "05-09"].iloc[0])
 
     def test_csv_con_columnas_pnd(self):
         a = acumulados_pnd({"2025-06-01": (280.0, 24), "2026-06-01": (300.0, 24)})
@@ -193,7 +216,12 @@ class EnLaApp(unittest.TestCase):
         self.assertNotIn("#FFB000", colores(spec(app)))  # nada de ámbar PML
         captions = " ".join(c.value for c in app.caption)
         self.assertIn("pnd_bebop_MONTERREY_2026.csv", captions)
-        self.assertIn("2026-05-08", captions)  # el día sin dato, dicho
+        sin_dato = [d for d in pnd.inspeccionar_pnd()["dias_sin_dato"] if d.year in (2024, 2025, 2026)]
+        for d in sin_dato:  # el aviso nombra los días sin dato reales del paquete
+            self.assertIn(str(d), captions)
+        if not sin_dato:  # 2026-05-08 se recuperó: ya no se anuncia como hueco
+            self.assertNotIn("2026-05-08", captions)
+            self.assertNotIn("Ese día es un hueco", captions)
         self.assertEqual(app.query_params["vista"], "estacional")
         self.assertEqual(app.query_params["anio"], "2026")
 

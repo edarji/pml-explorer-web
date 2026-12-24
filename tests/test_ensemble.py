@@ -87,9 +87,25 @@ class RankingPndReal(unittest.TestCase):
                 self.assertEqual(filas.loc[zona, "promedio"], e["promedio"])
                 self.assertEqual(filas.loc[zona, "horas"], e["horas_con_dato"])
 
-    def test_dia_sin_dato_usa_el_anterior(self):  # 2026-05-08 no tiene archivo (sin dato documentado)
+    def test_dia_recuperado_del_8_de_mayo(self):
+        """2026-05-08 fue «sin dato» (ZERO_RESULTS, nov 2026) y se recuperó en ced9a79 (dic 2026): ahora tiene archivo.
+
+        La regla «un día sin archivo usa el anterior» sigue probada con el paquete sintético (RankingPndPrueba)."""
         lim = pnd.inspeccionar_pnd()
-        self.assertEqual(ens.dia_pnd(date(2026, 5, 8), lim, pnd.PND_DIR), date(2026, 5, 7))
+        dia = date(2026, 5, 8)
+        if dia in lim["dias_sin_dato"]:
+            self.assertEqual(ens.dia_pnd(dia, lim, pnd.PND_DIR), dia - timedelta(days=1))
+            return
+        self.assertEqual(ens.dia_pnd(dia, lim, pnd.PND_DIR), dia)
+        ranking = ens.ranking_pnd(dia, pnd.PND_DIR)
+        self.assertEqual(len(ranking), lim["zonas"])
+        self.assertTrue((ranking["horas"] == 24).all())  # 24 horas reales por zona, nada rellenado
+        filas = ranking.set_index("elemento")
+        for zona in ("MONTERREY", "VDM CENTRO"):
+            with self.subTest(zona=zona):
+                e = pnd.estadisticas_pnd(zona, dia, dia, pnd.PND_DIR).iloc[0]
+                self.assertEqual(filas.loc[zona, "promedio"], e["promedio"])
+                self.assertEqual(filas.loc[zona, "horas"], e["horas_con_dato"])
 
 
 class RankingPndPrueba(unittest.TestCase):
