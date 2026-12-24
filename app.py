@@ -2741,6 +2741,8 @@ def panel_demanda():
                     unsafe_allow_html=True)
         grafica_demanda(tabla, gerencia)
         sin_dato = f" · {r['horas_sin_dato']} h sin dato" if r["horas_sin_dato"] else ""
+        if r["horas_no_acreditadas"]:
+            sin_dato += " (H24 observada pero no acreditada como medición)"
         st.markdown(f'<div class="dem-pie">Día de operación {r["fecha"]:%d/%m/%Y} · hora CENACE (la 1 es 00:00–01:00)'
                     f'{sin_dato}. Última lectura del CENACE: {lectura} ({dem.hace(f["minutos"])}), Ciudad de México. '
                     'La demanda real se revisa durante el día. Indicativo, no para liquidación; no corresponde a las '

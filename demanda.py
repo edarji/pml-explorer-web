@@ -6,7 +6,9 @@ esos archivos, con caché, y valida su forma antes de mostrar una cifra.
 
 Reglas (las mismas del contrato):
 - MW por hora CENACE (1–24, hora final: la 1 es 00:00–01:00), día de operación de Ciudad de México.
-- Una celda vacía es «sin dato», nunca 0. `estado_demanda`: ok · pendiente (la hora aún no termina) · sin_dato.
+- Una celda vacía es «sin dato», nunca 0. `estado_demanda`: ok · pendiente (la hora aún no termina) · sin_dato ·
+  no_acreditada (#32, 2026-12-24: H24 de un día cerrado que se observó pero no se acredita como medición, porque
+  repetía la H23; demanda vacía, cuenta como sin dato y nunca entra al SEN).
 - SIN no incluye BCA ni BCS. SEN = SIN + BCA + BCS, solo en las horas en que las tres tienen el valor.
 - Información indicativa de la operación, no para liquidación. La demanda real se revisa durante el día.
 """
@@ -25,7 +27,7 @@ CONTRATO = "demanda v1"
 TIMEOUT_S = 8
 COLUMNAS = ["fecha", "gerencia", "hora", "demanda_mw", "pronostico_mw", "generacion_mw", "enlace_mw",
             "estado_demanda", "consultado_utc"]
-ESTADOS = {"ok", "pendiente", "sin_dato"}
+ESTADOS = {"ok", "pendiente", "sin_dato", "no_acreditada"}
 GERENCIAS = ["SIN", "BCA", "BCS", "CENTRAL", "NORESTE", "NOROESTE", "NORTE", "OCCIDENTAL", "ORIENTAL", "PENINSULAR"]
 SEN = "SEN"
 NOMBRES = {"SEN": "SEN (SIN + BCA + BCS)", "SIN": "SIN",
@@ -123,7 +125,8 @@ def resumen(df, gerencia):
     ok = g[g["estado_demanda"] == "ok"]
     r = {"gerencia": gerencia, "fecha": g["fecha"].iloc[0], "horas_ok": len(ok),
          "horas_pendientes": int((g["estado_demanda"] == "pendiente").sum()),
-         "horas_sin_dato": int((g["estado_demanda"] == "sin_dato").sum()),
+         "horas_sin_dato": int(g["estado_demanda"].isin(["sin_dato", "no_acreditada"]).sum()),
+         "horas_no_acreditadas": int((g["estado_demanda"] == "no_acreditada").sum()),
          "consultado_utc": g["consultado_utc"].max(), "hora": None, "demanda": None, "pronostico": None,
          "desvio_mw": None, "desvio_pct": None, "max_real": None, "hora_max_real": None, "max_pronostico": None,
          "hora_max_pronostico": None}
