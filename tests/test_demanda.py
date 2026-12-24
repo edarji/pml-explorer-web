@@ -90,6 +90,31 @@ class Cifras(unittest.TestCase):
                          (sin["pronostico_mw"].max(), int(sin["pronostico_mw"].idxmax())))
         self.assertEqual((r["horas_ok"], r["horas_pendientes"], r["horas_sin_dato"]), (6, 18, 0))
 
+    def test_h24_no_acreditada_es_sin_dato_y_no_entra_al_sen(self):
+        """#32 (2026-12-24): la H24 no acreditada no es demanda, cuenta como sin dato y deja al SEN sin H24."""
+        cerrado = self.df.copy()
+        cerrado.loc[cerrado["estado_demanda"] == "pendiente", "estado_demanda"] = "sin_dato"
+        for g in ("SIN", "BCA", "BCS"):
+            marca = (cerrado["gerencia"] == g) & (cerrado["hora"] == 24)
+            cerrado.loc[marca, ["demanda_mw", "estado_demanda"]] = [None, "no_acreditada"]
+        texto = cerrado.assign(fecha=cerrado["fecha"].astype(str)).to_csv(index=False)
+        m, df = dem.leer(publicado()[0], texto)  # el lector la acepta
+        t = dem.con_sen(df)
+        sen24 = t.query("gerencia == 'SEN' and hora == 24").iloc[0]
+        self.assertTrue(pd.isna(sen24["demanda_mw"]))
+        self.assertEqual(sen24["estado_demanda"], "sin_dato")
+        r = dem.resumen(t, "SIN")
+        self.assertEqual(r["horas_no_acreditadas"], 1)
+        self.assertEqual(r["horas_ok"] + r["horas_pendientes"] + r["horas_sin_dato"], 24)
+        self.assertEqual(r["hora"], 6)  # la última hora con dato no cambia
+
+    def test_estado_desconocido_se_rechaza(self):
+        raro = self.df.copy()
+        raro.loc[raro["hora"] == 24, "estado_demanda"] = "inventado"
+        texto = raro.assign(fecha=raro["fecha"].astype(str)).to_csv(index=False)
+        with self.assertRaises(dem.DemandaInvalida):
+            dem.leer(publicado()[0], texto)
+
     def test_una_region_atrasada_usa_su_propia_ultima_hora(self):
         self.assertEqual(dem.resumen(self.t, "NORTE")["hora"], 5)  # NORTE y PENINSULAR llevaban una hora menos
 
