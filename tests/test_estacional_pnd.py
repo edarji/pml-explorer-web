@@ -25,7 +25,7 @@ from enlaces import VISTAS_PND, construir_enlace, leer_enlace
 
 APP = str(Path(pnd.__file__).with_name("app.py"))
 HAY_PND = (pnd.PND_DIR / "metadata.json").is_file()
-AZUL = "#0A84FF"
+AZUL = "#0B5FB8"
 
 
 def acumulados_pnd(valores):
@@ -213,7 +213,7 @@ class EnLaApp(unittest.TestCase):
         self.assertIn("Banda Mín–Máx 2021–2025: 3 de 5 años con dato (2023, 2024, 2025)", textos)
         self.assertIn("PND promedio diario (MXN/MWh)", textos)
         self.assertIn(AZUL, colores(spec(app)))
-        self.assertNotIn("#FFB000", colores(spec(app)))  # nada de ámbar PML
+        self.assertNotIn("#B36B00", colores(spec(app)))  # nada de ámbar PML
         captions = " ".join(c.value for c in app.caption)
         self.assertIn("pnd_bebop_MONTERREY_2026.csv", captions)
         sin_dato = [d for d in pnd.inspeccionar_pnd()["dias_sin_dato"] if d.year in (2024, 2025, 2026)]
@@ -246,7 +246,7 @@ class EnLaApp(unittest.TestCase):
 
     def test_pml_bebop_sigue_en_ambar(self):
         app = abrir(vista="estacional", nodo="01LCP-400", anio="2026")
-        self.assertIn("#FFB000", colores(spec(app)))
+        self.assertIn("#B36B00", colores(spec(app)))
         self.assertNotIn("vista_pnd", [r.key for r in app.radio])
 
 

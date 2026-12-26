@@ -1,5 +1,14 @@
 # Validaciones y aceptación pendiente
 
+## 2026-12-26 · v0.12.0 beta «Muro abierto» (GT v0.3.1 beta)
+
+Solo presentación, a pedido de Lalo: la paleta del monitor privado sustituye al negro en PML Explorer y Guatemala. Sin cambios de datos, cálculos, enlaces ni CSV.
+
+- **Colores:** muro `#E9E7E1`, paneles `#F4F3EF`, texto `#16262D` / `#4D5B5E`, acción `#1D4F60`; PML `#B36B00`, PND `#0B5FB8`; alza `#A3421C`, baja `#2A6A5D`.
+- **Letras:** IBM Plex Sans y Barlow Condensed (OFL) servidas desde `static/f/`.
+- **Pruebas:** `tests/test_tema.py` exige 4.5:1 en los pares de texto del tema. Revisión visual a 1440 y 390 px, sin desplazamiento horizontal.
+- **Pendiente:** comprobación en Streamlit Cloud después de fusionar; el cambio de `config.toml` puede requerir «Reboot app» en las dos apps.
+
 ## 2026-12-24 · GT v0.3 beta · Charlie Parker's Bebop · POE (Issue #60)
 
 Guatemala Price Explorer. Paquete `gt/` real del 2019-06-01 al 2026-12-23 (2,763 días, 24 horas cada uno, sin días sin dato declarados). Sin descarga ni pipeline nuevos; México sin cambios de cálculo.

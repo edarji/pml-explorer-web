@@ -8,19 +8,59 @@ enableStaticServing = true
 [browser]
 gatherUsageStats = false
 
-# v0.11.0 · «Dark Trading» sobre la app vigente (Issue #49, seguimiento #19): vuelve el negro de v0.6.3 (PR #20) en
-# continuidad con la portada y /mercados/ de edarji.net. Fondo #000, bandejas #111113, tarjetas #1C1C1E, bordes #2C2C2E,
-# texto #F2F2F7 / #A1A1A6; ámbar PML #FFB000, azul PND #0A84FF. Solo presentación: ningún cálculo cambia.
+# v0.12.0 · «Muro abierto» en todas las páginas públicas (pedido de Lalo, 26-dic-2026): la misma paleta y letra que el
+# monitor privado (power-market-lab#52). Muro de yeso #E9E7E1, paneles #F4F3EF, filetes #C9C5BB, texto petróleo
+# #16262D / #4D5B5E; acción en petróleo #1D4F60, alza en óxido #A3421C y baja en pátina #2A6A5D. PML en ámbar
+# #B36B00 (solo líneas) y PND en azul #0B5FB8. Letras servidas desde static/f/ (licencia OFL). Solo presentación.
 [theme]
-base = "dark"
-backgroundColor = "#000000"
-secondaryBackgroundColor = "#1C1C1E"
-textColor = "#F2F2F7"
-primaryColor = "#FFB000"
-borderColor = "#2C2C2E"
-linkColor = "#FFB000"
-font = "sans-serif"
-baseRadius = "0.5rem"
-greenColor = "#30D158"
-redColor = "#FF453A"
-chartCategoricalColors = ["#FFB000", "#0A84FF", "#8E8E93", "#30D158"]
+base = "light"
+backgroundColor = "#E9E7E1"
+secondaryBackgroundColor = "#F4F3EF"
+textColor = "#16262D"
+primaryColor = "#1D4F60"
+borderColor = "#C9C5BB"
+linkColor = "#1D4F60"
+font = "IBM Plex Sans, Helvetica Neue, sans-serif"
+headingFont = "Barlow Condensed, Arial Narrow, sans-serif"
+baseRadius = "0.2rem"
+greenColor = "#2A6A5D"
+redColor = "#A3421C"
+dataframeBorderColor = "#D9D6CD"
+dataframeHeaderBackgroundColor = "#E9E7E1"
+chartCategoricalColors = ["#B36B00", "#0B5FB8", "#4D5B5E", "#2A6A5D"]
+
+[[theme.fontFaces]]
+family = "Barlow Condensed"
+url = "app/static/f/barlow-condensed-500.woff2"
+weight = "500"
+style = "normal"
+
+[[theme.fontFaces]]
+family = "Barlow Condensed"
+url = "app/static/f/barlow-condensed-600.woff2"
+weight = "600"
+style = "normal"
+
+[[theme.fontFaces]]
+family = "Barlow Condensed"
+url = "app/static/f/barlow-condensed-700.woff2"
+weight = "700"
+style = "normal"
+
+[[theme.fontFaces]]
+family = "IBM Plex Sans"
+url = "app/static/f/ibm-plex-sans-400.woff2"
+weight = "400"
+style = "normal"
+
+[[theme.fontFaces]]
+family = "IBM Plex Sans"
+url = "app/static/f/ibm-plex-sans-500.woff2"
+weight = "500"
+style = "normal"
+
+[[theme.fontFaces]]
+family = "IBM Plex Sans"
+url = "app/static/f/ibm-plex-sans-600.woff2"
+weight = "600"
+style = "normal"
