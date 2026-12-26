@@ -520,7 +520,7 @@ def grafica(curva, demanda_mw=None, marginal_id=None, titulo_precio="CVG (USD/MW
                       scale=alt.Scale(domain=presentes, range=rango))
     capas = [alt.Chart(d).mark_rect(opacity=.85, clip=True).encode(
         x=x, x2="x1:Q", y=alt.Y("base:Q", title=titulo_precio, scale=esc_y), y2="precio:Q", color=color, tooltip=tip,
-        stroke=alt.condition("datum.marginal", alt.value("#FFFFFF"), alt.value("#1b1b1b")),
+        stroke=alt.condition("datum.marginal", alt.value("#16262D"), alt.value("#F4F3EF")),  # v0.12.0 muro claro
         strokeWidth=alt.condition("datum.marginal", alt.value(2), alt.value(.5))),
         # Franja fuera de la escala de precios (en píxeles bajo el área): bloques a costo 0 visibles y con tooltip.
         alt.Chart(d).mark_rect().encode(x=x, x2="x1:Q", y=alt.value({"expr": "height + 3"}),

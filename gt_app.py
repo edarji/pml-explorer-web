@@ -24,11 +24,11 @@ import estacional
 import gt_ticker as gtk
 import rangos
 
-VERSION_APP = "v0.3 beta"
+VERSION_APP = "v0.3.1 beta"
 RAIZ = Path(__file__).resolve().parent
 ASSETS = RAIZ / "assets"
 SITIO_MERCADOS = "https://edarji.net/mercados/"
-AMBAR = "#FFB000"
+AMBAR = "#B36B00"   # v0.12.0 · el mismo ámbar de línea que NARANJA en app.py (muro claro)
 DIAS_CON_MARCA_DIARIA = 62
 RANGOS = {"Último día": "1D", "Últimos 7 días": "7D", "Mes en curso": "Mes", "Año en curso": "YTD"}
 GRANULARIDAD = {"horaria": "Horaria", "diaria": "Diaria", "mensual": "Mensual"}
@@ -55,18 +55,18 @@ def constante_de_app(nombre):
     return ""
 
 
-# Colores de las gráficas: los vigentes de app.py (v0.11.x Dark Trading), leídos de la app MX para no divergir.
-EJE = constante_de_app("EJE") or "#3A3A3C"
-REJILLA = constante_de_app("REJILLA") or "#26262A"
-TEXTO_2 = constante_de_app("TEXTO_GRAFITO_2") or "#A1A1A6"
-CERO = constante_de_app("CERO") or "#8E8E93"
-FONDO = constante_de_app("FONDO") or "#111113"
+# Colores de las gráficas: los vigentes de app.py (v0.12.0 «Muro abierto»), leídos de la app MX para no divergir.
+EJE = constante_de_app("EJE") or "#B5B0A5"
+REJILLA = constante_de_app("REJILLA") or "#E0DDD5"
+TEXTO_2 = constante_de_app("TEXTO_CLARO_2") or "#4D5B5E"
+CERO = constante_de_app("CERO") or "#7D8486"
+FONDO = constante_de_app("FONDO") or "#F4F3EF"
 EJE_Y_ANCHO = 52   # igual que app.EJE_Y_ANCHO: la gráfica y la franja de fuera de banda comparten eje
 # Charlie Parker's Bebop (Issue #60): misma paleta que el Bebop PML de app.py; Y en el ámbar del POE.
-PALETA_BEBOP = {"y": AMBAR, "y_1": constante_de_app("Y1_BEBOP") or "#7C97B8",
-                "y_2": constante_de_app("Y2_BEBOP") or "#6E737B", "banda": constante_de_app("BANDA_BEBOP") or "#2A3340"}
-ARRIBA_BEBOP = constante_de_app("ARRIBA_BEBOP") or "#FF453A"
-ABAJO_BEBOP = constante_de_app("ABAJO_BEBOP") or "#30D158"
+PALETA_BEBOP = {"y": AMBAR, "y_1": constante_de_app("Y1_BEBOP") or "#5F7F8C",
+                "y_2": constante_de_app("Y2_BEBOP") or "#9A958B", "banda": constante_de_app("BANDA_BEBOP") or "#DEDBD2"}
+ARRIBA_BEBOP = constante_de_app("ARRIBA_BEBOP") or "#A3421C"
+ABAJO_BEBOP = constante_de_app("ABAJO_BEBOP") or "#2A6A5D"
 ALTO_BEBOP = 320
 
 

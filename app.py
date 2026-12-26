@@ -30,7 +30,7 @@ from vista1 import (DATA_DIR, RESOLUCIONES, UMBRAL_DESCUADRE, DatosNoDisponibles
                     cobertura_horaria, estadisticas, huella_paquete,
                     inspeccionar_paquete, marcar_periodos, metadata, observado, serie)
 
-VERSION_APP = "v0.11.3 beta"  # versión de la aplicación; el esquema de datos y la fecha vienen del paquete
+VERSION_APP = "v0.12.0 beta"  # versión de la aplicación; el esquema de datos y la fecha vienen del paquete
 REPO = "https://github.com/edarji/pml-explorer-web/blob/main"
 COBERTURA_ESCASA = 80  # % de horas con dato bajo el cual se advierte explícitamente
 SITIO_MERCADOS = "https://edarji.net/mercados/"
@@ -532,129 +532,142 @@ button[kind=primary],button[kind=primary] p{color:#000}
 .chip-demanda{padding:.15rem .6rem;font-size:.8rem}
 .st-key-demanda{display:flex}
 }
-/* v0.11.0 · Dark Trading sobre la app vigente (Issue #49, seguimiento #19; referencia cromática PR #20). Estas reglas van
-   al final y sustituyen los colores claros de «Graphite híbrido» (v0.8.0–v0.10.0); la estructura no cambia.
-   Paleta: fondo #000000, bandejas #111113, tarjetas #1C1C1E, bordes #2C2C2E, texto #F2F2F7 y secundario #A1A1A6;
-   ámbar PML #FFB000, azul PND #0A84FF; rojo #FF453A / verde #30D158 solo para cambios.
-   Contraste de texto normal: #F2F2F7 sobre #000 19:1; #A1A1A6 sobre #111113 7.3:1 y sobre #1C1C1E 6.6:1. */
-[data-testid=stHeader],.st-key-barra{background:#000000}
-.st-key-barra{border-bottom-color:#2C2C2E;box-shadow:0 6px 12px -8px rgba(0,0,0,.9)}
-.st-key-pestanas div[role=radiogroup]{border-bottom-color:#2C2C2E}
-.st-key-pestanas div[role=radiogroup] label p{color:#A1A1A6}
-.st-key-pestanas label[data-selected=true]{box-shadow:inset 0 -3px 0 #FFB000}
-.st-key-detalle_pnd .st-key-pestanas label[data-selected=true]{box-shadow:inset 0 -3px 0 #0A84FF}
-.st-key-pestanas label[data-selected=true] p{color:#F2F2F7}
-.st-key-rangos button{border-color:#3A3A3C;background:#1C1C1E;color:#F2F2F7}
-.st-key-rangos button[kind=primary]{background:#FFB000;border-color:#FFB000;color:#000}
-.precio .valor,.solista .nombre,.kpi .v,.dem-cifra .v{color:#F2F2F7}
+/* v0.12.0 · «Muro abierto» (Lalo, 26-dic-2026: «pon estos colores en lugar del negro»). Misma paleta que el monitor
+   privado (power-market-lab#52). Estas reglas van al final y sustituyen los colores de
+   Dark Trading (v0.11.0) y de «Graphite híbrido» (v0.8.0–v0.10.0); la estructura no cambia y ningún cálculo cambia.
+   Paleta: muro #E9E7E1, paneles #F4F3EF, filetes #C9C5BB / #D9D6CD, texto #16262D y secundario #4D5B5E; acción petróleo
+   #1D4F60, latón #C58A2C solo en filetes; PML ámbar #B36B00 (líneas) / #7A5210 (texto), PND azul #0B5FB8; alza óxido
+   #A3421C y baja pátina #2A6A5D. Contraste de texto normal: #16262D sobre #E9E7E1 12.6:1; #4D5B5E sobre #F4F3EF 6.4:1. */
+h1,h2,h3,.solista .nombre,.precio .valor,.kpi .v,.dem-cifra .v,.atril-et,.banda-et,.seccion-et{
+  font-family:'Barlow Condensed','Arial Narrow',sans-serif;letter-spacing:0}
+.precio .valor,.solista .nombre,.kpi .v,.dem-cifra .v{font-weight:600}
+[data-testid=stHeader],.st-key-barra{background:#E9E7E1}
+.st-key-barra{border-bottom-color:#C9C5BB;box-shadow:0 6px 12px -10px rgba(22,38,45,.35)}
+.st-key-pestanas div[role=radiogroup]{border-bottom-color:#C9C5BB}
+.st-key-pestanas div[role=radiogroup] label p{color:#4D5B5E}
+.st-key-pestanas label[data-selected=true]{box-shadow:inset 0 -3px 0 #C58A2C}
+.st-key-detalle_pnd .st-key-pestanas label[data-selected=true]{box-shadow:inset 0 -3px 0 #0B5FB8}
+.st-key-pestanas label[data-selected=true] p{color:#16262D}
+.st-key-rangos button{border-color:#C9C5BB;background:#F4F3EF;color:#16262D}
+.st-key-rangos button[kind=primary]{background:#1D4F60;border-color:#1D4F60;color:#FFFFFF}
+button[kind=primary],button[kind=primary] p{color:#FFFFFF}
+.precio .valor,.solista .nombre,.kpi .v,.dem-cifra .v{color:#16262D}
 .precio .unidad,.precio .fecha,.linea-meta,.seccion-et span:last-child,.kpi .et,.kpi .nota,.mini-et,.lista-et,
 .solista .et,.solista .nombre .vs,.solista .detalle,.banda-et span,.estado-barra,.tk-et,.drill-et span,.yoy .et,.yoy .nota,
-.bebop-leyenda,.dem-et span,.dem-cifra .et,.dem-cifra .v small,.dem-pie,.dem-filas div span:first-child{color:#A1A1A6}
-.precio .cambio.sube{background:#30D158;color:#000}.precio .cambio.baja{background:#FF453A;color:#000}
-.precio .cambio.igual{background:#3A3A3C;color:#F2F2F7}
-.sube{color:#30D158}.baja{color:#FF453A}.igual{color:#A1A1A6}
-/* Bandejas (#111113) y tarjetas (#1C1C1E) lisas, con borde fino; sin sombras claras. */
-.st-key-seccion_pml,.st-key-seccion_pnd,.st-key-atril,.st-key-demanda{background:#111113;border-color:#2C2C2E}
-.st-key-detalle_pml,.st-key-detalle_pnd{background:#111113;border-color:#2C2C2E;border-top-color:#FFB000;box-shadow:none}
-.st-key-detalle_pnd{border-top-color:#0A84FF}
-.st-key-tarjeta,.st-key-tarjeta_curvas{background:#111113;border-color:#2C2C2E;color:#F2F2F7;box-shadow:none}
-.kpi,.dem-cifra{background:#1C1C1E;border-color:#2C2C2E}
-.st-key-ficha{border-top-color:#2C2C2E}
-.st-key-ficha [data-testid=stMetricLabel] p,.fila span:first-child,.rango .et,.rango .ext span{color:#A1A1A6 !important}
-.st-key-ficha [data-testid=stMetricValue],.st-key-ficha [data-testid=stMetricValue] p,.fila span:last-child{color:#F2F2F7 !important}
-.fila{border-top-color:#1C1C1E}
-.rango .barra{background:#3A3A3C}
-.rango .barra span{background:#FFB000}
-@media (max-width:640px){.st-key-ficha{border-top-color:#2C2C2E}}
-#vg-tooltip-element{background:#1C1C1E;color:#F2F2F7;border-color:#3A3A3C;box-shadow:0 4px 14px rgba(0,0,0,.7)}
-#vg-tooltip-element td.key{color:#A1A1A6}
-/* Listas de nodos y zonas, ENSEMBLE y «Volver»: botones grafito; el elegido con filo ámbar (PML) o azul (PND). */
-[class*=st-key-rk_] button,[class*=st-key-wl_] button,.st-key-volver button{background:#1C1C1E;border-color:#2C2C2E;color:#F2F2F7}
-[class*=st-key-rk_] button:hover,[class*=st-key-wl_pml] button:hover{border-color:#FFB000;background:#2A2416}
-[class*=st-key-rk_pnd] button:hover,[class*=st-key-wl_pnd] button:hover{border-color:#0A84FF;background:#0F2036}
-[class*=st-key-rk_] button[kind=primary],[class*=st-key-wl_pml] button[kind=primary]{background:#2A2416;border-color:#FFB000;color:#F2F2F7}
-[class*=st-key-rk_pnd] button[kind=primary],[class*=st-key-wl_pnd] button[kind=primary]{background:#0F2036;border-color:#0A84FF;color:#F2F2F7}
-[class*=st-key-rk_] button[kind=primary] p,[class*=st-key-wl_] button[kind=primary] p{color:#F2F2F7}
-[class*=st-key-wl_] button p strong{color:#A1A1A6}
-[class*=st-key-wl_] button[kind=primary] p strong{color:#F2F2F7}
-/* Grupos segmentados (PML/PND del rail, granularidad): el activo en claro sobre negro; los no admitidos atenuados. */
-.st-key-rail_modo button[aria-checked=true]{background:#F2F2F7 !important;border-color:#F2F2F7 !important}
-.st-key-rail_modo button[aria-checked=true] p{color:#000000 !important}
-.st-key-nodo_tension button[aria-checked=true]{background:#FFB000 !important;border-color:#FFB000 !important}
-.st-key-nodo_tension button[aria-checked=true] p{color:#000000 !important}
-.st-key-granularidad{border-color:#3A3A3C;background:#1C1C1E}
-.st-key-granularidad button{color:#F2F2F7}
-.st-key-granularidad button[kind=primary],.st-key-granularidad button[kind=primary]:hover{background:#F2F2F7;color:#000}
-.st-key-granularidad button[kind=primary] p{color:#000}
-.st-key-granularidad button:disabled,.st-key-granularidad button:disabled p{color:#6E6E73}
-.st-key-controles [data-testid=stPopover] button{border-color:#3A3A3C;background:#1C1C1E}
-.estado-barra .activo{color:#F2F2F7}
-.chip-demanda{background:#1C1C1E;border-color:#3A3A3C;color:#F2F2F7 !important}
-/* Ticker PND: fichas grafito; ▲ rojo y ▼ verde como en el resto de la app. */
-.st-key-ticker{border-top-color:#2C2C2E}
-.tk-et b{color:#F2F2F7}
-[class*=st-key-tka_] button,[class*=st-key-tkb_] button{border-color:#2C2C2E;background:#1C1C1E}
-[class*=st-key-tka_] button p em,[class*=st-key-tkb_] button p em{color:#D1D1D6}
-[class*=st-key-tka_] button p strong,[class*=st-key-tkb_] button p strong{color:#F2F2F7}
-[class*=st-key-tka_] button code,[class*=st-key-tkb_] button code{color:#A1A1A6}
-[class*=st-key-tka_sube_] button code,[class*=st-key-tkb_sube_] button code{color:#FF6961}
-[class*=st-key-tka_baja_] button code,[class*=st-key-tkb_baja_] button code{color:#30D158}
-/* Drill-down PND: bandeja con tinte azul oscuro. */
-.st-key-drill_pnd{background:#0B1626;border-color:#1D3A5F}
-/* YoY: misma franja en grafito; rojo ▲ / verde ▼. */
-.yoy{background:#1C1C1E;border-color:#2C2C2E;border-left-color:#8E8E93}
-.yoy b{color:#F2F2F7}
-.yoy .cambio{color:#D1D1D6}
-.yoy .cambio.sube{color:#FF6961}.yoy .cambio.baja{color:#30D158}
-/* Demanda: serie real en blanco y pronóstico gris punteado, igual que la gráfica. */
-.dem-et .marca{background:#F2F2F7}
-.dem-cifra .nota,.dem-ley{color:#D1D1D6}
-.dem-filas div{border-bottom-color:#2C2C2E}
-.dem-filas div span:last-child{color:#F2F2F7}
-.dem-ley i{border-top-color:#F2F2F7}
-.dem-ley i.pron{border-top-color:#8E8E93}
-.dem-aviso{background:#2A2416;color:#FFD580}
-.dem-pie a{color:#4DA3FF}
-/* Foco de teclado visible sobre negro en botones, selectores y enlaces. */
-.block-container button:focus-visible,.block-container a:focus-visible,[data-baseweb=select]:focus-within{outline:2px solid #FFB000;outline-offset:2px}
-/* v0.11.1 · Franja superior «central y orquesta» (arte aprobado por Lalo, Issue #19): central nuclear y la orquesta
-   en los ventanales, a escala pequeña. Móvil (≤ 640 px): franja propia arriba, que se desvanece hacia el negro. */
-.franja{position:relative;height:clamp(120px,16vw,220px);margin:0 0 .4rem;overflow:hidden;border-radius:.5rem;
-  background:#0B0B0C}
+.bebop-leyenda,.dem-et span,.dem-cifra .et,.dem-cifra .v small,.dem-pie,.dem-filas div span:first-child{color:#4D5B5E}
+.precio .cambio.sube{background:#A3421C;color:#FFFFFF}.precio .cambio.baja{background:#2A6A5D;color:#FFFFFF}
+.precio .cambio.igual{background:#D9D6CD;color:#16262D}
+.sube{color:#A3421C}.baja{color:#2A6A5D}.igual{color:#4D5B5E}
+.marca.pml{background:#B36B00}.marca.pnd{background:#0B5FB8}
+/* Paneles (#F4F3EF) con filete fino sobre el muro; las cifras van en placas del color del muro. Sin sombras. */
+.st-key-seccion_pml,.st-key-seccion_pnd,.st-key-atril,.st-key-demanda{background:#F4F3EF;border-color:#C9C5BB}
+.st-key-detalle_pml,.st-key-detalle_pnd{background:#F4F3EF;border-color:#C9C5BB;border-top-color:#B36B00;box-shadow:none}
+.st-key-detalle_pnd{border-top-color:#0B5FB8}
+.solista{border-left-color:#B36B00}
+.st-key-detalle_pnd .solista,.solista.pnd{border-left-color:#0B5FB8}
+.st-key-tarjeta,.st-key-tarjeta_curvas{background:#F4F3EF;border-color:#C9C5BB;color:#16262D;box-shadow:none}
+.kpi,.dem-cifra{background:#E9E7E1;border-color:#D9D6CD}
+.st-key-ficha{border-top-color:#D9D6CD}
+.st-key-ficha [data-testid=stMetricLabel] p,.fila span:first-child,.rango .et,.rango .ext span{color:#4D5B5E !important}
+.st-key-ficha [data-testid=stMetricValue],.st-key-ficha [data-testid=stMetricValue] p,.fila span:last-child{color:#16262D !important}
+.fila{border-top-color:#D9D6CD}
+.rango .barra{background:#D9D6CD}
+.rango .barra span{background:#B36B00}
+@media (max-width:640px){.st-key-ficha{border-top-color:#D9D6CD}}
+#vg-tooltip-element{background:#F4F3EF;color:#16262D;border-color:#C9C5BB;box-shadow:0 4px 14px rgba(22,38,45,.16)}
+#vg-tooltip-element td.key{color:#4D5B5E}
+.st-key-seccion_pml,.st-key-seccion_pnd,.st-key-atril,.st-key-demanda,.st-key-detalle_pml,.st-key-detalle_pnd,
+.st-key-tarjeta,.st-key-tarjeta_curvas,.kpi,.dem-cifra,.yoy,.st-key-drill_pnd{border-radius:.25rem}
+.seccion-et span:last-child,.banda-et span{font-family:'IBM Plex Sans','Helvetica Neue',sans-serif}
+/* Listas de nodos y zonas, ENSEMBLE y «Volver»: placas claras; la elegida con filo ámbar (PML) o azul (PND). */
+[class*=st-key-rk_] button,[class*=st-key-wl_] button,.st-key-volver button{background:#F4F3EF;border-color:#D9D6CD;color:#16262D}
+[class*=st-key-rk_] button:hover,[class*=st-key-wl_pml] button:hover{border-color:#B36B00;background:#F0E8DC}
+[class*=st-key-rk_pnd] button:hover,[class*=st-key-wl_pnd] button:hover{border-color:#0B5FB8;background:#E4ECF4}
+[class*=st-key-rk_] button[kind=primary],[class*=st-key-wl_pml] button[kind=primary]{background:#F0E8DC;border-color:#B36B00;color:#16262D}
+[class*=st-key-rk_pnd] button[kind=primary],[class*=st-key-wl_pnd] button[kind=primary]{background:#E4ECF4;border-color:#0B5FB8;color:#16262D}
+[class*=st-key-rk_] button[kind=primary] p,[class*=st-key-wl_] button[kind=primary] p{color:#16262D}
+[class*=st-key-wl_] button p strong{color:#4D5B5E}
+[class*=st-key-wl_] button[kind=primary] p strong{color:#16262D}
+/* Grupos segmentados (PML/PND del rail, granularidad): el activo en tinta sobre el muro; los no admitidos atenuados. */
+.st-key-rail_modo button[aria-checked=true]{background:#16262D !important;border-color:#16262D !important}
+.st-key-rail_modo button[aria-checked=true] p{color:#FFFFFF !important}
+.st-key-nodo_tension button[aria-checked=true]{background:#1D4F60 !important;border-color:#1D4F60 !important}
+.st-key-nodo_tension button[aria-checked=true] p{color:#FFFFFF !important}
+.st-key-granularidad{border-color:#C9C5BB;background:#F4F3EF}
+.st-key-granularidad button{color:#16262D}
+.st-key-granularidad button[kind=primary],.st-key-granularidad button[kind=primary]:hover{background:#16262D;color:#FFFFFF}
+.st-key-granularidad button[kind=primary] p{color:#FFFFFF}
+.st-key-granularidad button:disabled,.st-key-granularidad button:disabled p{color:#7D8486}
+.st-key-controles [data-testid=stPopover] button{border-color:#C9C5BB;background:#F4F3EF}
+.estado-barra .activo{color:#16262D}
+.chip-cambiar{background:#1D4F60;color:#FFFFFF !important}
+.chip-demanda{background:#F4F3EF;border-color:#C9C5BB;color:#16262D !important}
+/* Ticker PND: placas claras; ▲ óxido y ▼ pátina como en el resto de la app. */
+.st-key-ticker{border-top-color:#C9C5BB}
+/* El filete del ticker cruzaba la línea de estado de la barra; sobre claro parecía texto tachado. */
+@media (min-width:641px){.st-key-ticker{margin-top:.7rem}}
+.tk-et b{color:#16262D}
+[class*=st-key-tka_] button,[class*=st-key-tkb_] button{border-color:#D9D6CD;background:#F4F3EF}
+[class*=st-key-tka_] button p em,[class*=st-key-tkb_] button p em{color:#2F3D42}
+[class*=st-key-tka_] button p strong,[class*=st-key-tkb_] button p strong{color:#16262D}
+[class*=st-key-tka_] button code,[class*=st-key-tkb_] button code{color:#4D5B5E}
+[class*=st-key-tka_sube_] button code,[class*=st-key-tkb_sube_] button code{color:#A3421C}
+[class*=st-key-tka_baja_] button code,[class*=st-key-tkb_baja_] button code{color:#2A6A5D}
+/* Drill-down PND: bandeja con tinte azul claro. */
+.st-key-drill_pnd{background:#E4ECF4;border-color:#B9CBDD}
+/* YoY: misma franja en panel claro; óxido ▲ / pátina ▼. */
+.yoy{background:#F4F3EF;border-color:#D9D6CD;border-left-color:#4D5B5E}
+.yoy b{color:#16262D}
+.yoy .cambio{color:#2F3D42}
+.yoy .cambio.sube{color:#A3421C}.yoy .cambio.baja{color:#2A6A5D}
+/* Demanda: serie real en tinta y pronóstico gris punteado, igual que la gráfica. */
+.dem-et .marca{background:#16262D}
+.dem-cifra .nota,.dem-ley{color:#2F3D42}
+.dem-filas div{border-bottom-color:#D9D6CD}
+.dem-filas div span:last-child{color:#16262D}
+.dem-ley i{border-top-color:#16262D}
+.dem-ley i.pron{border-top-color:#6B7477}
+.dem-aviso{background:#F0E8DC;color:#5E3A10}
+.dem-pie a{color:#1D4F60}
+/* Foco de teclado visible sobre el muro en botones, selectores y enlaces. */
+.block-container button:focus-visible,.block-container a:focus-visible,[data-baseweb=select]:focus-within{outline:2px solid #1D4F60;outline-offset:2px}
+.st-key-pestanas label:has(input:focus-visible){outline-color:#1D4F60}
+.st-key-rangos button:focus-visible,.st-key-granularidad button:focus-visible{outline-color:#1D4F60}
+/* v0.11.1 · Franja superior «central y orquesta» (arte aprobado por Lalo, Issue #19). v0.12.0: el muro se rompe y deja
+   ver la obra; en móvil (≤ 640 px) es una franja propia arriba que se funde con el muro. */
+.franja{position:relative;height:clamp(120px,16vw,220px);margin:0 0 .4rem;overflow:hidden;border-radius:.2rem;
+  background:#16262D}
 .franja img{width:100%;height:100%;object-fit:cover;object-position:50% 62%;display:block}
 .franja::after{content:"";position:absolute;inset:0;pointer-events:none;
-  background:linear-gradient(0deg,#000 0%,rgba(0,0,0,0) 38%)}
-@media (max-width:640px){.franja{height:132px;border-radius:.35rem}.franja img{object-position:50% 55%}}
+  background:linear-gradient(0deg,#E9E7E1 0%,rgba(233,231,225,0) 34%)}
+@media (max-width:640px){.franja{height:132px;border-radius:.2rem}.franja img{object-position:50% 55%}}
 /* v0.11.2 · Cabecera hasta la línea del ticker (Lalo, Issue #19): en > 640 px la toma es una capa a todo el ancho
    detrás del contenedor principal, desde arriba hasta el borde superior del ticker (--alto-cabecera, medido por
-   CABECERA_JS). La franja queda
-   como hueco transparente; marca y controles van sobre la imagen con una sombra para leerse. La barra es transparente
-   en reposo y vuelve a negro opaco en cuanto se pega al desplazarse (data-barra-pegada en el documento, también por script). */
+   CABECERA_JS). v0.12.0: la obra queda arriba y a la derecha; abajo y a la izquierda se funde con el muro, donde van la
+   marca y los controles en tinta (sin sombras). La barra es del color del muro en cuanto se pega al desplazarse. */
 @media (min-width:641px){
 .block-container{position:relative;z-index:0}
 .block-container::before{content:"";position:absolute;z-index:-1;top:0;left:calc(50% - 50vw);width:100vw;
   height:var(--alto-cabecera,460px);pointer-events:none;background:
-  linear-gradient(180deg,rgba(0,0,0,0) 0,rgba(0,0,0,0) calc(100% - 15rem),rgba(0,0,0,.62) calc(100% - 8.5rem),
-    rgba(0,0,0,.8) 100%),
-  linear-gradient(90deg,rgba(0,0,0,.55) 0,rgba(0,0,0,0) 38%),
-  url("app/static/central-orquesta-1600.webp") 50% 70%/max(100%,calc(var(--alto-cabecera,460px)*3)) auto no-repeat #000}
+  linear-gradient(180deg,rgba(233,231,225,0) 0,rgba(233,231,225,0) calc(100% - 13rem),rgba(233,231,225,.9) calc(100% - 7rem),
+    #E9E7E1 calc(100% - 4.5rem)),
+  linear-gradient(90deg,#E9E7E1 0,rgba(233,231,225,.75) 16%,rgba(233,231,225,0) 34%),
+  url("app/static/central-orquesta-1600.webp") 50% 70%/max(100%,calc(var(--alto-cabecera,460px)*3)) auto no-repeat #E9E7E1}
 [data-testid=stMain]{overflow-x:clip}
 .franja{height:clamp(110px,13vw,200px);background:transparent;margin:0}
 .franja img,.franja::after{display:none}
 html:not([data-barra-pegada]) [data-testid=stHeader]{background:transparent}
 html:not([data-barra-pegada]) .st-key-barra{background:transparent;box-shadow:none}
-.st-key-barra .st-key-marca h1,.st-key-barra .st-key-marca [data-testid=stCaptionContainer]{
-  text-shadow:0 1px 3px rgba(0,0,0,.9)}
 }
 </style>"""
 ASSETS = Path(__file__).resolve().parent / "assets"
-NARANJA = "#FFB000"  # v0.6.3: ámbar del logo sax (nombre conservado: es la serie principal en las tres vistas)
-AZUL = "#0A84FF"
-GRIS = "#8E8E93"
-FONDO = "#111113"  # contorno del punto resaltado, para que se separe de la línea (v0.11.0: fondo de la bandeja negra)
-EJE = "#3A3A3C"     # marcas del eje X (v0.11.0: sobre negro)
-REJILLA = "#26262A"  # rejilla horizontal, tenue sobre la bandeja #111113 (v0.11.0)
-CERO = "#8E8E93"     # v0.6.4: línea de referencia en cero (spread, pérdidas y congestión)
+NARANJA = "#B36B00"  # serie principal PML en las tres vistas (v0.6.3 #FFB000; v0.12.0 ámbar oscuro para el muro claro)
+AZUL = "#0B5FB8"   # PND (v0.12.0; antes #0A84FF sobre negro)
+GRIS = "#6B7477"
+FONDO = "#F4F3EF"  # contorno del punto resaltado, para que se separe de la línea (v0.12.0: panel del muro)
+EJE = "#B5B0A5"     # marcas del eje X (v0.12.0: sobre panel claro)
+REJILLA = "#E0DDD5"  # rejilla horizontal, tenue sobre el panel #F4F3EF (v0.12.0)
+CERO = "#7D8486"     # v0.6.4: línea de referencia en cero (spread, pérdidas y congestión)
 # Fechas de los ejes en español (Vega-Lite usa inglés por defecto: «Thu 29», «November»).
 LOCALE_ES = {"time": {
     "dateTime": "%A, %e de %B de %Y, %X", "date": "%d/%m/%Y", "time": "%H:%M:%S", "periods": ["AM", "PM"],
@@ -669,18 +682,18 @@ ETIQUETAS_RANGO = {"Último día": "1D", "Últimos 7 días": "7D", "Mes en curso
 ALTO_SOLO = 270        # px de la gráfica principal del solista (v0.8.2: compacta; v0.8.0: 380)
 ALTO_DISTRIBUCION = 150  # px de las gráficas compactas de ENSEMBLE
 ALTO_CONGESTION = 130  # px con título y eje (≈ 90 px de barras) bajo la gráfica del solista (v0.8.0: 150)
-GRIS_YOY = "#8E8E93"   # v0.8.9 · curva del año anterior (gris punteado; v0.11.0: ≈5.6:1 sobre la bandeja negra)
+GRIS_YOY = "#6B7477"   # v0.8.9 · curva del año anterior (gris punteado; v0.12.0: ≈4.5:1 sobre el panel claro)
 MEDIO_PERIODO = {"horaria": pd.Timedelta(minutes=30), "diaria": pd.Timedelta(hours=12),
                  "mensual": pd.Timedelta(days=15)}  # medio periodo: margen del eje de tiempo y ancho de las barras
 EJE_Y_ANCHO = 52       # px fijos del eje Y derecho: la línea y las barras comparten el mismo ancho de trazo
-TEXTO_GRAFITO, TEXTO_GRAFITO_2 = "#F2F2F7", "#A1A1A6"  # texto de las gráficas sobre negro y grafito (v0.11.0)
-TEXTO_CLARO, TEXTO_CLARO_2 = "#1C1C1E", "#5A5D63"      # texto sobre fondo claro (sin uso desde v0.11.0)
-# v0.8.1 · Degradado bajo la línea del solista: ámbar para PML, azul para PND (v0.11.0: sobre negro).
+TEXTO_GRAFITO, TEXTO_GRAFITO_2 = "#F2F2F7", "#A1A1A6"  # texto sobre negro (sin uso desde v0.12.0)
+TEXTO_CLARO, TEXTO_CLARO_2 = "#16262D", "#4D5B5E"      # texto de las gráficas sobre el muro y sus paneles (v0.12.0)
+# v0.8.1 · Degradado bajo la línea del solista: ámbar para PML, azul para PND (v0.12.0: tonos del muro).
 DEGRADADOS = {c: alt.Gradient(gradient="linear", x1=1, x2=1, y1=0, y2=1, stops=[
-    alt.GradientStop(color=f"rgba({rgb},0.26)", offset=0), alt.GradientStop(color=f"rgba({rgb},0)", offset=1)])
-    for c, rgb in (("#FFB000", "255,176,0"), ("#0A84FF", "10,132,255"))}
-GRAFITO = "#E5E5EA"    # v0.8.1 · congestión positiva en PND: la línea ya es azul y las barras no deben confundirse
-                       # (v0.11.0: sobre negro pasa a claro; el #3A4250 no se veía y un gris se confundía con < 0)
+    alt.GradientStop(color=f"rgba({rgb},0.20)", offset=0), alt.GradientStop(color=f"rgba({rgb},0)", offset=1)])
+    for c, rgb in (("#B36B00", "179,107,0"), ("#0B5FB8", "11,95,184"))}
+GRAFITO = "#16262D"    # v0.8.1 · congestión positiva en PND: la línea ya es azul y las barras no deben confundirse
+                       # (v0.12.0: tinta petróleo sobre el panel claro; un gris se confundía con < 0)
 RANKING_N = 5          # filas de «Más caros» y «Más baratos»
 
 
@@ -795,8 +808,8 @@ def campos_recuadro(df, resolucion, nodo):
     return df
 
 
-def configurar(grafica_, oscuro=True):
-    """Estilo común de las gráficas: fechas en español y texto legible. v0.11.0: todas van sobre negro o grafito."""
+def configurar(grafica_, oscuro=False):
+    """Estilo común de las gráficas: fechas en español y texto legible. v0.12.0: todas van sobre el muro claro."""
     texto, secundario = (TEXTO_GRAFITO, TEXTO_GRAFITO_2) if oscuro else (TEXTO_CLARO, TEXTO_CLARO_2)
     return (grafica_.configure_view(stroke=None).configure(locale=LOCALE_ES)
             .configure_axis(labelColor=secundario, titleColor=secundario)
@@ -1793,18 +1806,18 @@ def selector_zona(zonas, al_cambiar=None):
 # v0.9.0 · Charlie Parker's Bebop 🎷 (Issue #42): año calendario de un NodoP contra su propia historia. Colores: Y en el ámbar
 # de la app, Y−1 azul apagado y Y−2 gris, tenues; banda Mín–Máx en gris azulado claro. Fuera de banda: una franja
 # angosta bajo la gráfica (rojo arriba, verde abajo, como el ticker), no un punto sobre cada día de la línea.
-# v0.11.0 · Sobre negro: banda gris azulado oscura, Y−1 azul apagado y Y−2 gris medio; rojo/verde de Apple en oscuro.
-BANDA_BEBOP = "#2A3340"
-Y1_BEBOP = "#7C97B8"
-Y2_BEBOP = "#6E737B"
-ARRIBA_BEBOP, ABAJO_BEBOP = "#FF453A", "#30D158"
+# v0.12.0 · Sobre el muro: banda de yeso, Y−1 petróleo apagado y Y−2 gris piedra; óxido ▲ y pátina ▼.
+BANDA_BEBOP = "#DEDBD2"
+Y1_BEBOP = "#5F7F8C"
+Y2_BEBOP = "#9A958B"
+ARRIBA_BEBOP, ABAJO_BEBOP = "#A3421C", "#2A6A5D"
 ALTO_BEBOP = 320
 
 
 # v0.9.2 · Charlie Parker's Bebop PND (Issue #46): Y en azul PND (nunca el ámbar PML); Y−1 y Y−2 en grises para no confundirse
 # con el azul, banda gris neutra.
 PALETA_BEBOP_PML = {"y": NARANJA, "y_1": Y1_BEBOP, "y_2": Y2_BEBOP, "banda": BANDA_BEBOP}
-PALETA_BEBOP_PND = {"y": AZUL, "y_1": "#A1A1A6", "y_2": "#636366", "banda": "#2C2C2E"}
+PALETA_BEBOP_PND = {"y": AZUL, "y_1": "#4D5B5E", "y_2": "#9A958B", "banda": "#DEDBD2"}
 
 
 @st.cache_data(max_entries=32, show_spinner=False)
@@ -1861,7 +1874,7 @@ def grafica_bebop(t, anio, paleta=PALETA_BEBOP_PML):
                 alt.Tooltip("banda_max_txt:N", title="Máximo de la banda"),
                 alt.Tooltip("n_txt:N", title="Años en la banda"), alt.Tooltip("fuera_txt:N", title=f"{anio} fuera de banda")]
     cerca = alt.selection_point(on="pointerover", nearest=True, fields=["eje"], empty=False, clear="pointerout")
-    capas.append(alt.Chart(t).mark_rule(color=TEXTO_GRAFITO_2, strokeWidth=1).encode(
+    capas.append(alt.Chart(t).mark_rule(color=TEXTO_CLARO_2, strokeWidth=1).encode(
         x=eje_x, opacity=alt.condition(cerca, alt.value(.5), alt.value(0)), tooltip=recuadro).add_params(cerca))
     capas.append(alt.Chart(t.dropna(subset=["y"])).mark_point(size=60, filled=True, color=paleta["y"], stroke=FONDO,
                                                               strokeWidth=1.5).encode(
@@ -2496,7 +2509,7 @@ def distribucion_pnd(ranking, dia):
         y=alt.Y("n:Q", title=None, axis=alt.Axis(orient="right", domain=False, ticks=False, gridColor=REJILLA,
                                                  tickCount=3, tickMinStep=1)),
         opacity=opacidad,
-        stroke=alt.condition("datum.elegida", alt.value("#F2F2F7"), alt.value(None)) if elegido is not None
+        stroke=alt.condition("datum.elegida", alt.value("#16262D"), alt.value(None)) if elegido is not None
         else alt.value(None),
         tooltip=[alt.Tooltip("rango:N", title="Promedio del día"), alt.Tooltip("n:Q", title="Zonas")],
     ).add_params(barra)
@@ -2674,7 +2687,7 @@ def grafica_demanda(df, gerencia):
               axis=alt.Axis(values=[1, 6, 12, 18, 24], labelFontSize=10, grid=False, tickColor=EJE))
     y = alt.Y("mw:Q", scale=alt.Scale(zero=False), title=None,
               axis=alt.Axis(labelFontSize=10, tickCount=3, format="~s", gridColor=REJILLA, domain=False))
-    color = alt.Color("serie:N", scale=alt.Scale(domain=dominio, range=["#F2F2F7", GRIS_YOY]), legend=None)
+    color = alt.Color("serie:N", scale=alt.Scale(domain=dominio, range=[TEXTO_CLARO, GRIS_YOY]), legend=None)
     recuadro = [alt.Tooltip("serie:N", title="Serie"), alt.Tooltip("hora:Q", title="Hora CENACE"),
                 alt.Tooltip("intervalo:N", title="Intervalo"), alt.Tooltip("mw:Q", title="MW", format=",.0f")]
     linea = alt.Chart(datos).mark_line(strokeWidth=1.8).encode(
