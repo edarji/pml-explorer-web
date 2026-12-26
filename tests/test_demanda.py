@@ -195,6 +195,15 @@ class Panel(unittest.TestCase):
         self.assertIn("La demanda no está disponible", texto)
         self.assertNotIn("dem-cifra", texto)
 
+    def test_ligas_al_cenace_no_mandan_la_direccion(self):
+        """La app también se sirve en una red privada: la liga oficial no debe llevar su dirección como Referer."""
+        import re
+        for caso, app in (("con datos", self.correr()), ("sin datos", self.correr(Path(tempfile.mkdtemp()).as_uri()))):
+            ligas = [x for x in re.findall(r"<a [^>]*>", self.html(app)) if f'href="{dem.FUENTE}"' in x]
+            self.assertEqual(len(ligas), 1, caso)
+            self.assertIn('target="_blank"', ligas[0], caso)
+            self.assertIn('rel="noopener noreferrer"', ligas[0], caso)
+
 
 if __name__ == "__main__":
     unittest.main()
