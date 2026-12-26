@@ -2710,7 +2710,7 @@ def panel_demanda():
         if datos["error"]:
             st.markdown('<div class="dem-aviso">La demanda no está disponible en este momento. No se muestra ninguna '
                         'cifra.</div>', unsafe_allow_html=True)
-            st.markdown(f'<div class="dem-pie"><a href="{dem.FUENTE}" target="_blank" rel="noopener">Ver la gráfica '
+            st.markdown(f'<div class="dem-pie"><a href="{dem.FUENTE}" target="_blank" rel="noopener noreferrer">Ver la gráfica '
                         'oficial del CENACE</a></div>', unsafe_allow_html=True)
             return
         tabla, m = datos["tabla"], datos["metadata"]
@@ -2759,7 +2759,7 @@ def panel_demanda():
         st.markdown(f'<div class="dem-pie">Día de operación {r["fecha"]:%d/%m/%Y} · hora CENACE (la 1 es 00:00–01:00)'
                     f'{sin_dato}. Última lectura del CENACE: {lectura} ({dem.hace(f["minutos"])}), Ciudad de México. '
                     'La demanda real se revisa durante el día. Indicativo, no para liquidación; no corresponde a las '
-                    f'fechas MDA del gráfico. <a href="{dem.FUENTE}" target="_blank" rel="noopener">Gráfica oficial del '
+                    f'fechas MDA del gráfico. <a href="{dem.FUENTE}" target="_blank" rel="noopener noreferrer">Gráfica oficial del '
                     'CENACE</a></div>', unsafe_allow_html=True)
 
 
