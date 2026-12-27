@@ -160,7 +160,7 @@ Reglas:
 
 - **Dónde:** rama `datos-demanda` de este repositorio, carpeta `demanda/`. Es una rama solo de datos: no tiene la app y Streamlit Cloud no la despliega. La publica `pml-bot` desde el Mac mini cada hora.
 - **Archivos:** `demanda/AAAA-MM-DD.csv` (un día, 10 gerencias × 24 horas) y `demanda/metadata.json` (`contrato`, `dias`, `ultima_lectura`, `generado_utc`, gerencias, estados, fuente y aviso). La app lee el último día de `dias`.
-- **Columnas:** `fecha`, `gerencia`, `hora` (1–24), `demanda_mw`, `pronostico_mw`, `generacion_mw`, `enlace_mw`, `estado_demanda` (`ok` · `pendiente` · `sin_dato`), `consultado_utc`. Celda vacía = sin dato, nunca 0.
+- **Columnas:** `fecha`, `gerencia`, `hora` (1–24), `demanda_mw`, `pronostico_mw`, `generacion_mw`, `enlace_mw`, `estado_demanda` (`ok` · `pendiente` · `sin_dato` · `no_acreditada`), `consultado_utc`. Celda vacía = sin dato, nunca 0. `consultado_utc` es la última lectura válida de esa gerencia y puede variar entre gerencias; al empezar el día pueden faltar gerencias completas.
 - **Validación en la app (`demanda.py`):** contrato «demanda v1», columnas exactas, un solo día, gerencias y estados del contrato, horas 1–24 sin repetir, y `demanda_mw` presente si y solo si `estado_demanda = ok` (nunca ≤ 0). Si algo falla, no se muestra ninguna cifra.
 - **Contrato completo y colector:** `edarji/power-market-lab`, `docs/demanda-contrato.md` y `scripts/descargar_demanda.py`.
 
