@@ -30,7 +30,7 @@ from vista1 import (DATA_DIR, RESOLUCIONES, UMBRAL_DESCUADRE, DatosNoDisponibles
                     cobertura_horaria, estadisticas, huella_paquete,
                     inspeccionar_paquete, marcar_periodos, metadata, observado, serie)
 
-VERSION_APP = "v0.12.0 beta"  # versión de la aplicación; el esquema de datos y la fecha vienen del paquete
+VERSION_APP = "v0.12.1 beta"  # versión de la aplicación; el esquema de datos y la fecha vienen del paquete
 REPO = "https://github.com/edarji/pml-explorer-web/blob/main"
 COBERTURA_ESCASA = 80  # % de horas con dato bajo el cual se advierte explícitamente
 SITIO_MERCADOS = "https://edarji.net/mercados/"
@@ -2714,21 +2714,36 @@ def panel_demanda():
                         'oficial del CENACE</a></div>', unsafe_allow_html=True)
             return
         tabla, m = datos["tabla"], datos["metadata"]
-        presentes = [g for g in dem.OPCIONES if g in set(tabla["gerencia"])]
-        if st.session_state.get("dem_gerencia") not in presentes:
-            st.session_state["dem_gerencia"] = "SIN" if "SIN" in presentes else presentes[0]
-        gerencia = st.selectbox("Región", presentes, key="dem_gerencia", format_func=dem.NOMBRES.get,
+        # v0.12.1 (#69): siempre las 11 opciones. Si una región falta en la lectura, la elección no cambia sola.
+        if st.session_state.get("dem_gerencia") not in dem.OPCIONES:
+            st.session_state["dem_gerencia"] = "SIN"
+        gerencia = st.selectbox("Región", dem.OPCIONES, key="dem_gerencia", format_func=dem.NOMBRES.get,
                                 help="SIN no incluye Baja California ni Baja California Sur. SEN = SIN + BCA + BCS, "
                                      "solo en las horas en que las tres tienen dato.")
+        hay, faltan = dem.cobertura(tabla)
+        if faltan:
+            st.markdown(f'<div class="dem-aviso">Cobertura parcial: {len(hay)} de {len(dem.GERENCIAS)} regiones '
+                        f'publicadas. Sin lectura: {", ".join(dem.NOMBRES[g] for g in faltan)}.</div>',
+                        unsafe_allow_html=True)
         r = dem.resumen(tabla, gerencia)
-        f = dem.frescura(m["ultima_lectura"], r["fecha"])
+        if r is None:
+            st.markdown('<div class="dem-cifra"><span class="et">Demanda real</span><span class="v">—</span>'
+                        f'<span class="nota">Sin dato de {dem.NOMBRES[gerencia]} para el '
+                        f'{tabla["fecha"].iloc[0]:%d/%m/%Y}.</span></div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="dem-pie"><a href="{dem.FUENTE}" target="_blank" rel="noopener noreferrer">Gráfica '
+                        'oficial del CENACE</a></div>', unsafe_allow_html=True)
+            return
+        # La frescura es la de la región elegida (SEN: la más antigua de las tres), no la de toda la publicación.
+        f = dem.frescura(r["consultado_utc"], r["fecha"])
+        general = dem.frescura(m["ultima_lectura"], r["fecha"])["lectura_cdmx"]
+        otras = f" Otras regiones tienen lectura de las {general:%H:%M}." if general > f["lectura_cdmx"] else ""
         lectura = f"{f['lectura_cdmx']:%H:%M} del {f['lectura_cdmx']:%d/%m}"
         if f["estado"] == "otro_dia":
             st.markdown(f'<div class="dem-aviso">Todavía no hay lectura de hoy. Se muestra el {r["fecha"]:%d/%m/%Y} '
                         f'(última lectura {lectura}, {dem.hace(f["minutos"])}).</div>', unsafe_allow_html=True)
         elif f["estado"] == "atrasada":
-            st.markdown(f'<div class="dem-aviso">Lectura atrasada: la última es de las {lectura} '
-                        f'({dem.hace(f["minutos"])}).</div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="dem-aviso">Lectura atrasada: la última válida de {dem.NOMBRES[gerencia]} es de '
+                        f'las {lectura} ({dem.hace(f["minutos"])}).{otras}</div>', unsafe_allow_html=True)
         if r["hora"] is None:
             real = (f'<div class="dem-cifra"><span class="et">Demanda real</span><span class="v">—</span>'
                     f'<span class="nota">Sin horas con dato todavía.</span></div>')
@@ -2757,7 +2772,7 @@ def panel_demanda():
         if r["horas_no_acreditadas"]:
             sin_dato += " (H24 observada pero no acreditada como medición)"
         st.markdown(f'<div class="dem-pie">Día de operación {r["fecha"]:%d/%m/%Y} · hora CENACE (la 1 es 00:00–01:00)'
-                    f'{sin_dato}. Última lectura del CENACE: {lectura} ({dem.hace(f["minutos"])}), Ciudad de México. '
+                    f'{sin_dato}. Última lectura válida de esta región: {lectura} ({dem.hace(f["minutos"])}), Ciudad de México. '
                     'La demanda real se revisa durante el día. Indicativo, no para liquidación; no corresponde a las '
                     f'fechas MDA del gráfico. <a href="{dem.FUENTE}" target="_blank" rel="noopener noreferrer">Gráfica oficial del '
                     'CENACE</a></div>', unsafe_allow_html=True)
@@ -2771,7 +2786,9 @@ def metodologia_demanda():
 - **Hora CENACE:** 1–24, hora final (la 1 es 00:00–01:00), Ciudad de México. «Demanda real · hora N» es la última hora con dato; el pronóstico y el desvío son de esa misma hora.
 - **Regiones:** SIN no incluye Baja California (BCA) ni Baja California Sur (BCS). **SEN = SIN + BCA + BCS**, solo en las horas en que las tres tienen el valor; si falta una, no se suma.
 - **Faltantes:** una hora sin demanda queda vacía, nunca en 0 (un 0 publicado no es demanda real). «Pendiente» = la hora aún no termina.
-- **Revisiones:** el CENACE revisa la demanda real durante el día; cada lectura reemplaza a la anterior.
+- **Cobertura parcial:** si una región no llegó en el día, el panel lo avisa y la muestra sin dato; no cambia tu selección ni la sustituye con otra suma.
+- **Lecturas de otro día:** el CENACE a veces entrega datos de otro día, sobre todo a las 23:10. El servidor del proyecto las rechaza y conserva la última lectura válida de esa región; por eso la hora de lectura puede variar entre regiones.
+- **Revisiones:** el CENACE revisa la demanda real durante el día; cada lectura válida reemplaza a la anterior.
 - **Aviso:** información indicativa de la operación, no para liquidación.
 """)
 

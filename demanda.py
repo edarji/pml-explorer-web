@@ -112,6 +112,12 @@ def con_sen(df):
     return pd.concat([df, sen], ignore_index=True)
 
 
+def cobertura(df):
+    """(gerencias publicadas, gerencias que faltan) del día. SEN no cuenta: se calcula aquí."""
+    presentes = set(df["gerencia"])
+    return [g for g in GERENCIAS if g in presentes], [g for g in GERENCIAS if g not in presentes]
+
+
 def tramo(hora):
     """Hora CENACE -> texto del intervalo: 16 -> '15:00–16:00'."""
     return f"{hora - 1:02d}:00–{hora:02d}:00"

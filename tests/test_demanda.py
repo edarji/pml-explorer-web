@@ -180,6 +180,51 @@ class Panel(unittest.TestCase):
         r = dem.resumen(dem.con_sen(dem.leer(*publicado())[1]), "SEN")
         self.assertIn(f"{r['demanda']:,.0f}<small>MW</small>", self.html(app))
 
+    def publicar(self, carpeta, quitar=(), atrasar=()):
+        """La publicación del 28-nov sin unas gerencias, o con la lectura de otras una hora antes."""
+        m, csv = publicado()
+        lineas = [x for x in csv.splitlines() if not any(f",{g}," in x for g in quitar)]
+        lineas = [x.replace("T12:10:", "T10:10:") if any(f",{g}," in x for g in atrasar) else x for x in lineas]
+        (carpeta / "metadata.json").write_text(m, encoding="utf-8")
+        (carpeta / "2026-11-28.csv").write_text("\n".join(lineas) + "\n", encoding="utf-8")
+
+    def test_cobertura_parcial_conserva_la_seleccion(self):
+        """#69 · Caso del 14-dic 02:10: faltan SIN y OCCIDENTAL. La elección no cambia y el aviso se quita solo."""
+        import streamlit as st
+        tmp = Path(tempfile.mkdtemp())
+        self.publicar(tmp, quitar=("SIN", "OCCIDENTAL"))
+        anterior, dem.URL_BASE = dem.URL_BASE, tmp.as_uri()
+        try:
+            app = self.correr(tmp.as_uri())
+            dem.URL_BASE = tmp.as_uri()
+            texto = self.html(app)
+            self.assertEqual(app.selectbox(key="dem_gerencia").value, "SIN")
+            self.assertEqual(len(app.selectbox(key="dem_gerencia").options), 11)
+            self.assertIn("Cobertura parcial: 8 de 10 regiones publicadas. Sin lectura: SIN, Occidental.", texto)
+            self.assertIn("Sin dato de SIN para el 28/11/2026", texto)
+            self.assertNotIn("<small>MW</small>", texto)
+            app.selectbox(key="dem_gerencia").set_value("SEN").run()  # sin SIN no hay SEN: ninguna cifra
+            self.assertFalse(app.exception)
+            self.assertIn("Sin horas con dato todavía", self.html(app))
+            app.selectbox(key="dem_gerencia").set_value("NORTE").run()  # las demás regiones siguen disponibles
+            self.assertIn("<small>MW</small>", self.html(app))
+            app.selectbox(key="dem_gerencia").set_value("SIN").run()
+            self.publicar(tmp)  # la siguiente lectura trae las 10
+            st.cache_data.clear()
+            app.run()
+            self.assertEqual(app.selectbox(key="dem_gerencia").value, "SIN")
+            self.assertNotIn("Cobertura parcial: ", self.html(app))
+            self.assertIn("34,475 MW · h1", self.html(app))
+        finally:
+            dem.URL_BASE = anterior
+
+    def test_la_hora_de_lectura_es_la_de_la_region(self):
+        """#69 · Si el SIN conserva una lectura anterior, el panel dice la suya y no la de toda la publicación."""
+        tmp = Path(tempfile.mkdtemp())
+        self.publicar(tmp, atrasar=("SIN",))
+        self.assertIn("Última lectura válida de esta región: 04:10 del 28/11", self.html(self.correr(tmp.as_uri())))
+        self.assertIn("Última lectura válida de esta región: 06:10 del 28/11", self.html(self.correr()))
+
     def test_sin_publicacion_no_muestra_cifras(self):
         app = self.correr(Path(tempfile.mkdtemp()).as_uri())
         texto = self.html(app)

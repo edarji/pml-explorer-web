@@ -1,5 +1,13 @@
 # Validaciones y aceptación pendiente
 
+## 2026-12-27 · v0.12.1 beta · Demanda: cobertura parcial (Issue #69)
+
+El panel conserva la región elegida aunque falte en la lectura, avisa cuáles faltan y usa la hora de lectura de esa región. Sin cambios de contrato ni en PML, PND o Guatemala.
+
+- **Caso real:** publicación del 14-dic-2026 a las 02:10 (`255ffbe`), sin SIN ni Occidental. El selector sigue en SIN, sin cifras, con el aviso «8 de 10». Revisado en Chromium a 1440 y 390 px, sin desplazamiento horizontal.
+- **Pruebas:** faltan dos regiones y vuelven las diez (el aviso desaparece y la elección no cambia), SEN sin SIN no da cifra, las demás regiones siguen disponibles, y la hora de lectura es la de la región.
+- **Pendiente:** comprobación en Streamlit Cloud después de fusionar; cambia `demanda.py`, así que puede requerir «Reboot app».
+
 ## 2026-12-26 · v0.12.0 beta «Muro abierto» (GT v0.3.1 beta)
 
 Solo presentación, a pedido de Lalo: la paleta del monitor privado sustituye al negro en PML Explorer y Guatemala. Sin cambios de datos, cálculos, enlaces ni CSV.

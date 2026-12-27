@@ -181,7 +181,9 @@ La aplicación está publicada en Streamlit Community Cloud (https://pml-explore
 - **Hora CENACE.** 1–24, hora final (la 1 es 00:00–01:00), Ciudad de México.
 - **SEN = SIN + BCA + BCS.** El SIN no incluye Baja California ni Baja California Sur. El SEN se suma por hora **solo** cuando las tres tienen el valor; si falta una, esa hora queda sin SEN.
 - **Faltantes.** Una celda vacía es «sin dato», nunca 0; un 0 publicado no es demanda real. «Pendiente» = la hora aún no termina.
-- **Frescura.** El panel siempre dice la hora de la última lectura y cuánto hace. Si pasó más de 90 minutos, la marca como atrasada. Si el último día publicado no es hoy (en Ciudad de México), avisa que no hay lectura de hoy y muestra el día publicado con su fecha.
+- **Cobertura parcial (v0.12.1, Issue #69).** Al empezar el día pueden faltar regiones. El selector conserva siempre las 11 opciones y la elección del usuario; la región ausente se muestra sin dato y un aviso dice cuántas de las 10 se publicaron y cuáles faltan. El SIN nunca se sustituye por la suma de sus regiones.
+- **Lecturas de otro día (Issue #69).** El colector rechaza las respuestas que no son del día en curso y conserva la última lectura válida de esa región, con su propia hora. Reglas y evidencia en `power-market-lab/docs/demanda-contrato.md`.
+- **Frescura.** El panel siempre dice la hora de la última lectura válida de la región elegida (en el SEN, la más antigua de las tres) y cuánto hace. Si pasó más de 90 minutos, la marca como atrasada. Si el último día publicado no es hoy (en Ciudad de México), avisa que no hay lectura de hoy y muestra el día publicado con su fecha.
 - **Si la publicación falla o no cumple el contrato** (columnas, estados, gerencias, horas, un 0 marcado como demanda), el panel no muestra ninguna cifra y deja el enlace a la gráfica oficial.
 - **Revisiones.** El CENACE revisa la demanda real durante el día; cada lectura reemplaza a la anterior.
 - **Aviso.** Información indicativa de la operación, no para liquidación.
