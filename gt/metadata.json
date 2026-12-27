@@ -1,6 +1,6 @@
 {
   "version_esquema": "gt-1",
-  "generado_utc": "2026-12-26T20:40:07Z",
+  "generado_utc": "2026-12-27T20:43:33Z",
   "mercado": "Mercado Mayorista de Guatemala",
   "variable": "Precio de Oportunidad de la Energía (POE)",
   "unidades": "USD/MWh",
@@ -14,21 +14,21 @@
     "nota": "Datos de posdespacho: el AMM los publica como sujetos a revisión y no definitivos. Los valores oficiales de liquidación son los del Informe de Transacciones Económicas (ITE)."
   },
   "desde": "2019-06-01",
-  "hasta": "2026-12-25",
-  "dias_con_dato": 2765,
+  "hasta": "2026-12-26",
+  "dias_con_dato": 2766,
   "dias_sin_dato": [],
   "archivos": {
     "poe_horario.parquet": {
-      "filas": 66360,
-      "sha256": "32dac4c5d7321d14bc74b8512e510a6b8468ad6cf8e9efebcf1c1e9bb1fa618e"
+      "filas": 66384,
+      "sha256": "7dd54a7e7d61ceb5c6a0ebc8ede81151d5c4ed6c6c16e2cd541fe79c595181a6"
     },
     "poe_diario.parquet": {
-      "filas": 2765,
-      "sha256": "ed8d8682dea654d1f0d9e0b04178fa161d34e3f01d0b9dceec86b76ad3d72768"
+      "filas": 2766,
+      "sha256": "b0e84b96939236d311a73073f0f5bc2b996a639f496728c6aa4967eaac997bcb"
     },
     "poe_mensual.parquet": {
       "filas": 91,
-      "sha256": "ac99a29ef6007c25da1eca706de0c6ab4bd65c09935b85d601f636235637205b"
+      "sha256": "f7bef650807658df42e46f5527afe45a3efa8972d3d1313cc6b18d808a9f4ad9"
     }
   }
 }
