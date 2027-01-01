@@ -2,15 +2,15 @@
  "version_esquema": "gt-oferta-meta-1",
  "contrato_datos": "gt-oferta-1",
  "estado": "completo",
- "generado_ts": "2026-12-31T14:47:21-06:00",
+ "generado_ts": "2027-01-01T14:47:16-06:00",
  "ventana": {
-  "desde": "2026-11-01",
-  "hasta": "2027-01-01"
+  "desde": "2026-11-02",
+  "hasta": "2027-01-02"
  },
  "desde": "2026-11-20",
- "hasta": "2026-12-31",
- "dias": 42,
- "versiones": 93,
+ "hasta": "2027-01-01",
+ "dias": 43,
+ "versiones": 95,
  "versiones_por_dia": {
   "2026-11-20": [
    "V1",
@@ -188,6 +188,10 @@
   ],
   "2026-12-31": [
    "WEB"
+  ],
+  "2027-01-01": [
+   "V1",
+   "WEB"
   ]
  },
  "rechazos": [
@@ -204,6 +208,6 @@
   "xls": "formato .xls no soportado",
   "lectura": "archivo no legible"
  },
- "filas": 106337,
- "sha256_parquet": "c0f05643b14d6f6e9c4e01b0b5dbbfaed306dd4a55b878ae80a00228e1af394e"
+ "filas": 108647,
+ "sha256_parquet": "bc7a494dd0497f01b07d35bbc83ec8ca1e05a74d9798095ba190b47cb189c135"
 }
