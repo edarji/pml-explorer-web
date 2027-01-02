@@ -1,12 +1,12 @@
 {
   "version_esquema": "1",
-  "generado_utc": "2027-01-01T00:45:14Z",
+  "generado_utc": "2027-01-02T00:45:15Z",
   "fuente": "CENACE SW-PEND (Precios de Energía en Nodos Distribuidos), MDA, SIN",
   "precio": "PND: precio medio ponderado de la zona de carga publicado por CENACE (campo pz)",
   "unidades": "MXN/MWh",
   "convencion_hora": "1-24 hora final",
   "desde": "2023-01-01",
-  "hasta": "2027-01-01",
+  "hasta": "2027-01-02",
   "zonas": 101,
   "dias_sin_dato": [],
   "dias_corregidos": [],
@@ -5859,9 +5859,13 @@
       "filas": 2424,
       "sha256": "07a1d28b12ddf13f5ebfdfce01358708757e680487f85f4c2301f48caa01ebe0"
     },
+    "hourly/2027-01-02.parquet": {
+      "filas": 2424,
+      "sha256": "4a93178c8adb714094f137b9b88b5fc4752c86f03a1d8519f8b76ff742a03ddc"
+    },
     "zonas.parquet": {
       "filas": 101,
-      "sha256": "f0e17333f5964f0ab5d95ba801be5ee040b250df6d8eba0132adcb452a6d7885"
+      "sha256": "7f0940d66d0f8645b3fdb2d80dace2035157126db7cf033648f860c5904614fe"
     }
   }
 }
